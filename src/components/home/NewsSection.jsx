@@ -28,11 +28,12 @@ const newsItems = [
     year: 2026,
     text: <ParseMarkdown text="I gave a talk about diffusion language models and reasoning at the EEE department of Imperial College London, hosted by [Eleonora Giunchiglia](https://profiles.imperial.ac.uk/e.giunchiglia)."/>
   },
-  {
-    month: 'August',
-    year: 2025,
-    text: <ParseMarkdown text="I officially joined NUS SoC as an Assistant Professor ([Presidential Young Professor](https://www.nus.edu.sg/careers/nus-programmes/))."/>,
-  },
+  // Hidden for now; uncomment to show it again.
+  // {
+  //   month: 'August',
+  //   year: 2025,
+  //   text: <ParseMarkdown text="I officially joined NUS SoC as an Assistant Professor ([Presidential Young Professor](https://www.nus.edu.sg/careers/nus-programmes/))."/>,
+  // },
   {
     month: 'April',
     year: 2025,
