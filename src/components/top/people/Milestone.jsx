@@ -234,11 +234,15 @@ export default function MilestoneBadge({ lifetime, pace = null }) {
   const lap = paid - laps;
   const nextAt = (laps + 1) * BAKERY_SGD;
   const paidOn = perDay > 0 ? new Date(Date.now() + ((nextAt - value) / perDay) * 86400000) : null;
-  // The servers' electricity: their GPUs' as measured, and the rest of them at
-  // SERVER_OVERHEAD_KW for every hour since the count began.
+  // The servers' electricity: their GPUs' as measured, and the rest of each
+  // server at its SERVER_OVERHEAD_KW for every hour since its count began.
+  const now = Date.now() / 1000;
   const kwh =
     lifetime.energy_kwh > 0
-      ? lifetime.energy_kwh + (SERVER_OVERHEAD_KW * Math.max(0, Date.now() / 1000 - lifetime.energy_since)) / 3600
+      ? Object.entries(lifetime.energy_since_by_host ?? {}).reduce(
+          (total, [host, since]) => total + ((SERVER_OVERHEAD_KW[host] ?? 0) * Math.max(0, now - since)) / 3600,
+          lifetime.energy_kwh,
+        )
       : 0;
   return (
     <Popover>

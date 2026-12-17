@@ -423,9 +423,21 @@ class DatabaseTest(unittest.TestCase):
         lifetime = self.database.lifetime()
         self.assertEqual(lifetime["energy_kwh"], round(240 * 120 / 3.6e6, 1))
         self.assertEqual(lifetime["energy_since"], start)
+        self.assertEqual(lifetime["energy_since_by_host"], {"brezel": start})
         self.database.cleanup(rollup_retention_days=1, now=start + 10 * 86400)
         with self.database.connect() as connection:
             self.assertEqual(connection.execute("SELECT joules FROM lifetime_energy").fetchone()[0], 240 * 120)
+
+    def test_lifetime_energy_says_since_when_each_server_is_counted(self) -> None:
+        start = 1_700_000_000
+        for offset in (0, 60):
+            self.database.save(successful_result(start + offset))
+        # A second server, joining a day later.
+        for offset in (86400, 86460):
+            self.database.save(successful_result(start + offset, host="toast"))
+        lifetime = self.database.lifetime(now=start + 2 * 86400)
+        self.assertEqual(lifetime["energy_since"], start)
+        self.assertEqual(lifetime["energy_since_by_host"], {"brezel": start, "toast": start + 86400})
 
     def test_lifetime_energy_is_seeded_once_from_hourly_sums(self) -> None:
         start = 1_700_000_000

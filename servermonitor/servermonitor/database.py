@@ -725,7 +725,8 @@ class Database:
     def lifetime(self, now: int | None = None) -> dict[str, Any]:
         """All GPU time ever credited, in GPU-hours in total and per model; the
         lab's recent pace: GPU-hours a day over the last PACE_DAYS, or over the
-        days since the first record if fewer; and the energy its GPUs have drawn."""
+        days since the first record if fewer; and the energy its GPUs have drawn,
+        with since when each server has been counted."""
         now = int(time.time()) if now is None else now
         with self.connect() as connection:
             rows = connection.execute(
@@ -736,16 +737,19 @@ class Database:
                 (now - PACE_DAYS * 86400, UNKNOWN_USER),
             ).fetchone()[0]
             energy = connection.execute("SELECT SUM(joules), MIN(first_at) FROM lifetime_energy").fetchone()
-        since = min((int(row["first_at"]) for row in rows), default=None)
+            energy_hosts = connection.execute("SELECT host, first_at FROM lifetime_energy ORDER BY host").fetchall()
+        since =min((int(row["first_at"]) for row in rows), default=None)
         days = min(PACE_DAYS, (now - since) / 86400) if since is not None else 0
         return {
             "since": since,
             "gpu_hours": round(sum(row["gpu_seconds"] for row in rows) / 3600, 1),
             "models": [{"model": row["model"], "gpu_hours": round(row["gpu_seconds"] / 3600, 1)} for row in rows],
             "gpu_hours_per_day": round((recent or 0) / 3600 / days, 1) if days >= 1 else None,
-            # The energy the GPUs have drawn (kWh), and since when.
+            # The energy the GPUs have drawn (kWh), and since when: in all, and
+            # for each server, from which the page adds what the rest of it draws.
             "energy_kwh": round(energy[0] / 3.6e6, 1) if energy[0] else None,
             "energy_since": energy[1],
+            "energy_since_by_host": {row["host"]: row["first_at"] for row in energy_hosts},
         }
 
     @staticmethod
