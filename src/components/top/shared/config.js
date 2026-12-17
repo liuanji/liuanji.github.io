@@ -228,10 +228,10 @@ export const SERVER_PRICES_SGD = { brezel: 115000, croissant: 130000, toast: 130
 export const BAKERY_SGD = Object.values(SERVER_PRICES_SGD).reduce((total, price) => total + price, 0);
 
 // What each server draws on top of its GPUs (CPUs, fans, power supplies), in
-// kW: about 2.3 kW for the three together, split evenly for now. The milestone
-// box adds it to the GPUs' measured energy for every hour since that server's
-// count began; a server missing here adds only its GPUs'.
-export const SERVER_OVERHEAD_KW = { brezel: 0.77, croissant: 0.77, toast: 0.77 };
+// kW: about 2.3 kW each. The milestone box adds it to the GPUs' measured
+// energy for every hour since that server's count began; a server missing
+// here adds only its GPUs'.
+export const SERVER_OVERHEAD_KW = { brezel: 2.3, croissant: 2.3, toast: 2.3 };
 
 // The lab's lifetime GPU-time milestones: bakery ranks reached at each total
 // of GPU hours, each with a few lines for its badge's box (one a visit). One
