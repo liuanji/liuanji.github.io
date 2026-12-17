@@ -227,6 +227,11 @@ export const SHARED_GPU_COLOR = '#8E7CC3';
 export const SERVER_PRICES_SGD = { brezel: 115000, croissant: 130000, toast: 130000 };
 export const BAKERY_SGD = Object.values(SERVER_PRICES_SGD).reduce((total, price) => total + price, 0);
 
+// What the three servers draw on top of their GPUs (CPUs, fans, power
+// supplies), about 2.3 kW together. The milestone box adds it to the GPUs'
+// measured energy for every hour since the count began.
+export const SERVER_OVERHEAD_KW = 2.3;
+
 // The lab's lifetime GPU-time milestones: bakery ranks reached at each total
 // of GPU hours, each with a few lines for its badge's box (one a visit). One
 // croissant in the box's pile of 15 per rank, so keep exactly 15.

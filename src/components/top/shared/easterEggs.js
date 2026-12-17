@@ -1087,7 +1087,7 @@ export function allClearPhrase(turn = 0) {
   return ALL_CLEAR[(hash('clear') + turn) % ALL_CLEAR.length];
 }
 
-// Everyday measures of the electricity the GPUs have drawn (kWh), for the
+// Everyday measures of the electricity the servers have drawn (kWh), for the
 // milestone box: each gives [before, figure, after], the figure in bold. Rough
 // figures: a 4-room HDB flat uses about 360 kWh a month, a home oven about
 // 2 kW flat out, a full kettle about 0.15 kWh, a phone charge about 0.02 kWh,

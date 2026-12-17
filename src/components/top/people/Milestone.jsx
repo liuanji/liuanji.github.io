@@ -1,7 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Cake, Croissant, Crown, Orbit, Wheat } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { BAKERY_SGD, CLOUD_SGD_PER_GPU_HOUR, MILESTONES, PASTRIES, PASTRIES_SHOWN } from '../shared/config';
+import {
+  BAKERY_SGD,
+  CLOUD_SGD_PER_GPU_HOUR,
+  MILESTONES,
+  PASTRIES,
+  PASTRIES_SHOWN,
+  SERVER_OVERHEAD_KW,
+} from '../shared/config';
 import { ENERGY_MEASURE_COUNT, energyMeasure, milestoneLine, pastryPilePhrase } from '../shared/easterEggs';
 import { formatDate, formatSgd } from '../shared/format';
 
@@ -227,6 +234,12 @@ export default function MilestoneBadge({ lifetime, pace = null }) {
   const lap = paid - laps;
   const nextAt = (laps + 1) * BAKERY_SGD;
   const paidOn = perDay > 0 ? new Date(Date.now() + ((nextAt - value) / perDay) * 86400000) : null;
+  // The servers' electricity: their GPUs' as measured, and the rest of them at
+  // SERVER_OVERHEAD_KW for every hour since the count began.
+  const kwh =
+    lifetime.energy_kwh > 0
+      ? lifetime.energy_kwh + (SERVER_OVERHEAD_KW * Math.max(0, Date.now() / 1000 - lifetime.energy_since)) / 3600
+      : 0;
   return (
     <Popover>
       <PopoverTrigger
@@ -278,12 +291,9 @@ export default function MilestoneBadge({ lifetime, pace = null }) {
           )}
 
           <CloudLine value={value} />
-          {/* The electricity the GPUs have drawn (counted since energy_since), put in everyday terms. */}
-          {lifetime.energy_kwh > 0 && (
-            <EnergyLine
-              kwh={lifetime.energy_kwh}
-              since={lifetime.energy_since !== lifetime.since && lifetime.energy_since}
-            />
+          {/* The electricity the servers have drawn (counted since energy_since), put in everyday terms. */}
+          {kwh > 0 && (
+            <EnergyLine kwh={kwh} since={lifetime.energy_since !== lifetime.since && lifetime.energy_since} />
           )}
 
           {next && (
