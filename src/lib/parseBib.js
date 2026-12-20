@@ -4,6 +4,7 @@
  * Custom fields:
  * highlight = "Oral" | "Spotlight" | "Best Paper" | any string
  * note      = "project_url=https://..."  (used to pass project URL)
+ * equal     = how many of the first authors contributed equally
  */
 export function parseBib(bibText) {
   const entries = [];
@@ -57,17 +58,18 @@ export function parseBib(bibText) {
     const projectMatch = noteRaw.match(/project_url=(\S+)/);
     const project_url = projectMatch ? projectMatch[1] : '';
     const selected = get('selected').toLowerCase() === 'true';
+    const equal = parseInt(get('equal')) || 0;
 
     let bibtex = match[0].trim();
     if (!bibtex.endsWith('}')) {
       const lastBrace = bibtex.lastIndexOf('}');
       if (lastBrace !== -1) bibtex = bibtex.substring(0, lastBrace + 1);
     }
-    bibtex = bibtex.replace(/\s*(selected|highlight)\s*=\s*(?:\{[\s\S]*?\}|"[^"]*"|[^,}\s]+)\s*,?/gi, '');
+    bibtex = bibtex.replace(/\s*\b(selected|highlight|equal)\s*=\s*(?:\{[\s\S]*?\}|"[^"]*"|[^,}\s]+)\s*,?/gi, '');
     bibtex = bibtex.replace(/,\s*\}/g, '\n}');
     bibtex = bibtex.replace(/\n\s*\n/g, '\n');
 
-    entries.push({ key, title, authors, venue, year, highlight, pdf_url, project_url, bibtex, selected });
+    entries.push({ key, title, authors, venue, year, highlight, pdf_url, project_url, bibtex, selected, equal });
   }
 
   entries.sort((a, b) => b.year - a.year);

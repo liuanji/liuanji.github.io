@@ -9,7 +9,9 @@ Every addition, edit or removal is made by hand, after Anji approves it.
 
 Full authors, current titles and acceptances come from arXiv, OpenReview and
 Crossref, as Scholar shortens author lists and is slow to notice acceptances.
-Each new paper comes with a .bib entry written as the site's others are. decisions.json
+Each new paper comes with a .bib entry written as the site's others are. Who
+shares first authorship is only in the PDF: when its title page says the first N
+do, add equal={N} after the authors. decisions.json
 holds what has been settled: papers Scholar lists under another title ("same",
 title -> key in the .bib), and ones not wanted on the site ("skip", title ->
 why). Both are matched on the title, ignoring case and punctuation.
@@ -210,10 +212,10 @@ def crossref(title):
     return None
 
 
-def openreview(title):
+def openreview(title, limit=5):
     """Where OpenReview says a paper of this title appeared: [(venue, authors, link, title)]."""
     found = json.loads(fetch(
-        'https://api2.openreview.net/notes/search?limit=5&type=terms&content=all&source=forum&term='
+        f'https://api2.openreview.net/notes/search?limit={limit}&type=terms&content=all&source=forum&term='
         + urllib.parse.quote(title)
     ))
     value = lambda content, name: (
@@ -228,7 +230,8 @@ def openreview(title):
         authors = [a if isinstance(a, str) else a.get('fullname', '') for a in value(content, 'authors') or []]
         link = f'https://openreview.net/forum?id={note["forum"]}'
         places.append((venue, authors, link, value(content, 'title')))
-    return places
+    # Its search now and then leaves a paper out, so a miss is asked again, for more.
+    return places or (openreview(title, 25) if limit < 25 else [])
 
 
 def accepted(venue):
@@ -325,6 +328,8 @@ def main():
 
     print(f'{len(rows)} entries on Scholar, {len(papers)} papers on the site, {skipped} already declined.\n')
     print(f'== NOT ON THE SITE ({len(new)})\n')
+    if new:
+        print('Before adding one, look for co-first authors on its PDF (equal={N}).\n')
     for row in new:
         known = on_arxiv.get(row['arxiv'], {})
         shown = row['title']

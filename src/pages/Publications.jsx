@@ -1,149 +1,14 @@
-import { useState, useMemo, useEffect, useRef } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { FileText, Link as LinkIcon, Code, ChevronDown } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import GhostNav from '../components/layout/GhostNav';
+import { AuthorList, EqualNote } from '../components/publications/AuthorList';
 import { parseBib } from '../lib/parseBib';
 import bibRaw from '/publications.bib?url&raw';
 import { ParseMarkdown } from '@/lib/utils';
 
-const MY_NAME = 'Anji Liu';
 const publications = parseBib(bibRaw);
-
-function SmartAuthorList({ authorsStr }) {
-  const containerRef = useRef(null);
-  const combinationsRef = useRef([]);
-  
-  const authorArray = authorsStr.split(',').map((a) => a.trim());
-  const totalAuthors = authorArray.length;
-  
-  // 1. Identify indices we absolutely must show
-  const myIndex = authorArray.findIndex((a) => a.includes(MY_NAME) || a.includes('A. Chen'));
-  const mandatoryIndices = new Set([0]); // Always show first author
-  
-  if (totalAuthors > 0) {
-    mandatoryIndices.add(totalAuthors - 1); // Always show last author
-  }
-
-  if (myIndex !== -1) {
-    mandatoryIndices.add(myIndex); // Always show you
-    
-    // If you are among the last three authors, reveal all of the last three.
-    // This prevents awkward single-author ellipsis gaps at the end.
-    if (myIndex >= totalAuthors - 3) {
-      if (totalAuthors - 2 > 0) mandatoryIndices.add(totalAuthors - 2);
-      if (totalAuthors - 3 > 0) mandatoryIndices.add(totalAuthors - 3);
-    }
-  }
-  
-  const minCapacity = mandatoryIndices.size;
-  const [optimalCapacity, setOptimalCapacity] = useState(totalAuthors);
-
-  useEffect(() => {
-    const checkWidth = () => {
-      if (!containerRef.current) return;
-      const containerWidth = containerRef.current.clientWidth;
-      
-      // Loop backwards from total to min capacity, finding the largest that fits
-      let bestCapacity = minCapacity;
-      for (let c = totalAuthors; c >= minCapacity; c--) {
-        const el = combinationsRef.current[c];
-        if (el && el.scrollWidth <= containerWidth + 5) { // +5px buffer
-          bestCapacity = c;
-          break;
-        }
-      }
-      setOptimalCapacity(bestCapacity);
-    };
-
-    const observer = new ResizeObserver(checkWidth);
-    if (containerRef.current) {
-      observer.observe(containerRef.current);
-    }
-    
-    checkWidth();
-    return () => observer.disconnect();
-  }, [authorsStr, totalAuthors, minCapacity]);
-
-  const renderAuthor = (text, key) => {
-    const isMe = text.includes(MY_NAME) || text.includes('A. Chen');
-    return (
-      <span key={key} className={isMe ? 'text-synapse font-semibold' : 'text-data-grey'}>
-        {text}
-      </span>
-    );
-  };
-
-  const dots = (key) => <span key={key} className="text-data-grey">, ..., </span>;
-  const comma = (key) => <span key={key} className="text-data-grey">, </span>;
-
-  // 2. Build the array of elements based on a specific capacity limit
-  const buildList = (capacity) => {
-    if (capacity >= totalAuthors) {
-      return authorArray.map((author, i) => (
-        <span key={`full-${i}`}>
-          {renderAuthor(author, `fa-${i}`)}
-          {i < totalAuthors - 1 && comma(`fc-${i}`)}
-        </span>
-      ));
-    }
-
-    // Start with mandatory elements, fill the rest with authors from the beginning
-    const selected = new Set(mandatoryIndices);
-    let currentIdx = 1;
-    
-    while (selected.size < capacity && currentIdx < totalAuthors) {
-      selected.add(currentIdx);
-      currentIdx++;
-    }
-
-    // Sort to maintain correct order sequence
-    const sortedIndices = Array.from(selected).sort((a, b) => a - b);
-    const result = [];
-
-    for (let i = 0; i < sortedIndices.length; i++) {
-      const idx = sortedIndices[i];
-      result.push(renderAuthor(authorArray[idx], `a-${idx}`));
-
-      // Check if we need a comma or an ellipsis between this item and the next
-      if (i < sortedIndices.length - 1) {
-        const nextIdx = sortedIndices[i + 1];
-        if (nextIdx === idx + 1) {
-          result.push(comma(`c-${idx}`));
-        } else {
-          result.push(dots(`d-${idx}`));
-        }
-      }
-    }
-
-    return result;
-  };
-
-  return (
-    <div ref={containerRef} className="relative w-full overflow-hidden">
-      {/* 3. Invisible track rendering ALL valid configurations to measure their max width */}
-      <div 
-        className="absolute top-0 left-0 opacity-0 pointer-events-none"
-        aria-hidden="true"
-      >
-        {Array.from({ length: totalAuthors - minCapacity + 1 }, (_, i) => i + minCapacity).map(c => (
-          <div 
-            key={`measure-${c}`} 
-            ref={el => combinationsRef.current[c] = el} 
-            className="whitespace-nowrap w-max"
-          >
-            {buildList(c)}
-          </div>
-        ))}
-      </div>
-      
-      {/* 4. Visible element rendering only the optimal calculated fit */}
-      <div className="relative truncate whitespace-nowrap w-full">
-        {buildList(optimalCapacity)}
-      </div>
-    </div>
-  );
-}
 
 function PublicationRow({ pub }) {
   const [showBibtex, setShowBibtex] = useState(false);
@@ -159,8 +24,8 @@ function PublicationRow({ pub }) {
             {pub.title}
           </h4>
           
-          <div className="text-sm mb-1.5">
-            <SmartAuthorList authorsStr={pub.authors} />
+          <div className="mb-1.5">
+            <AuthorList authors={pub.authors} equal={pub.equal} />
           </div>
 
           <div className="font-mono text-xs text-data-grey italic flex items-center gap-2 flex-wrap">
@@ -315,6 +180,7 @@ export default function Publications() {
             <p className="mt-4 text-data-grey max-w-2xl text-lg">
                 <ParseMarkdown text="A full index of publications. Please also refer to my [Google Scholar](https://scholar.google.com/citations?hl=en&user=k_4zYecAAAAJ) page."/>
             </p>
+            <EqualNote publications={publications} className="mt-3" />
             </motion.div>
 
             <div className="flex flex-col lg:flex-row gap-8 lg:gap-12 w-full">

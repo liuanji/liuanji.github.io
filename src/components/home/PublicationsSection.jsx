@@ -3,105 +3,10 @@ import { motion } from 'framer-motion';
 import { FileText, Code, ChevronDown, ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { parseBib } from '../../lib/parseBib';
+import { AuthorList } from '../publications/AuthorList';
 import bibRaw from '/publications.bib?url&raw';
 
-const MY_NAME = 'Anji Liu';
 const publications = parseBib(bibRaw);
-
-function SmartAuthorList({ authorsStr }) {
-  const containerRef = useRef(null);
-  const fullTextRef = useRef(null);
-  const [shouldTruncate, setShouldTruncate] = useState(false);
-
-  // Dynamically measure text width vs container width
-  useEffect(() => {
-    const checkWidth = () => {
-      if (containerRef.current && fullTextRef.current) {
-        const containerWidth = containerRef.current.clientWidth;
-        const fullTextWidth = fullTextRef.current.scrollWidth;
-        // Add a 5px buffer to prevent rapid flickering on edge cases
-        setShouldTruncate(fullTextWidth > containerWidth + 5);
-      }
-    };
-
-    const observer = new ResizeObserver(checkWidth);
-    if (containerRef.current) {
-      observer.observe(containerRef.current);
-    }
-    
-    checkWidth();
-    return () => observer.disconnect();
-  }, [authorsStr]);
-
-  const authorArray = authorsStr.split(',').map((a) => a.trim());
-  
-  const renderAuthor = (text, key) => {
-    const isMe = text.includes(MY_NAME) || text.includes('A. Chen');
-    return (
-      <span key={key} className={isMe ? 'text-synapse font-semibold' : 'text-data-grey'}>
-        {text}
-      </span>
-    );
-  };
-
-  const dots = (key) => <span key={key} className="text-data-grey">, ..., </span>;
-  const comma = (key) => <span key={key} className="text-data-grey">, </span>;
-
-  const buildList = (truncate) => {
-    // If it fits, or if there are 3 or fewer authors, show everyone
-    if (!truncate || authorArray.length <= 3) {
-      return authorArray.map((author, i) => (
-        <span key={`full-${i}`}>
-          {renderAuthor(author, `fa-${i}`)}
-          {i < authorArray.length - 1 && comma(`fc-${i}`)}
-        </span>
-      ));
-    }
-
-    // Smart Truncation Logic
-    const myIndex = authorArray.findIndex((a) => a.includes(MY_NAME) || a.includes('A. Chen'));
-    const result = [];
-
-    if (myIndex <= 1 || myIndex === -1) {
-      result.push(renderAuthor(authorArray[0], 'start-0'));
-      result.push(comma('c1'));
-      result.push(renderAuthor(authorArray[1], 'start-1'));
-      result.push(dots('d1'));
-      result.push(renderAuthor(authorArray[authorArray.length - 1], 'end'));
-    } else if (myIndex >= authorArray.length - 2) {
-      result.push(renderAuthor(authorArray[0], 'start-0'));
-      result.push(dots('d1'));
-      result.push(renderAuthor(authorArray[authorArray.length - 2], 'end-2'));
-      result.push(comma('c1'));
-      result.push(renderAuthor(authorArray[authorArray.length - 1], 'end-1'));
-    } else {
-      result.push(renderAuthor(authorArray[0], 'start-0'));
-      result.push(dots('d1'));
-      result.push(renderAuthor(authorArray[myIndex], 'mid'));
-      result.push(dots('d2'));
-      result.push(renderAuthor(authorArray[authorArray.length - 1], 'end'));
-    }
-    return result;
-  };
-
-  return (
-    <div ref={containerRef} className="relative w-full overflow-hidden">
-      {/* Invisible shadow element for measuring true one-line width */}
-      <div 
-        ref={fullTextRef} 
-        className="absolute top-0 left-0 opacity-0 pointer-events-none whitespace-nowrap"
-        aria-hidden="true"
-      >
-        {buildList(false)}
-      </div>
-      
-      {/* Visible content that updates dynamically */}
-      <div className="relative truncate">
-        {buildList(shouldTruncate)}
-      </div>
-    </div>
-  );
-}
 
 function PublicationRow({ pub, id }) {
   const [showBibtex, setShowBibtex] = useState(false);
@@ -117,9 +22,8 @@ function PublicationRow({ pub, id }) {
             {pub.title}
           </h4>
           
-          {/* Replaced standard <p> with our new Smart Component */}
-          <div className="text-sm mb-1.5">
-            <SmartAuthorList authorsStr={pub.authors} />
+          <div className="mb-1.5">
+            <AuthorList authors={pub.authors} equal={pub.equal} />
           </div>
 
           <div className="font-mono text-xs text-data-grey italic flex items-center gap-2 flex-wrap">
