@@ -206,7 +206,7 @@ export default function NotesPill({ notes, me = null, children }) {
 
   // In the body, since the page's animated wrapper would pin a fixed element to itself.
   return createPortal(
-    <div className="fixed bottom-6 right-6 z-30 flex justify-end">
+    <div className="fixed bottom-4 right-4 z-30 flex justify-end sm:bottom-6 sm:right-6">
       <motion.div
         ref={card}
         onPointerEnter={hoverIn}
@@ -236,7 +236,7 @@ export default function NotesPill({ notes, me = null, children }) {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1, transition: { delay: 0.08, duration: 0.2 } }}
               exit={{ opacity: 0, transition: { duration: 0.1 } }}
-              className="w-[30rem] max-w-[calc(100vw-3rem)] px-5 pb-2 pt-4"
+              className="w-[30rem] max-w-[calc(100vw-2rem)] px-5 pb-2 pt-4 sm:max-w-[calc(100vw-3rem)]"
               role="dialog"
               aria-label="All clear"
             >
@@ -275,7 +275,7 @@ export default function NotesPill({ notes, me = null, children }) {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1, transition: { delay: 0.08, duration: 0.2 } }}
               exit={{ opacity: 0, transition: { duration: 0.1 } }}
-              className="w-[30rem] max-w-[calc(100vw-3rem)] px-5 pb-2 pt-4"
+              className="w-[30rem] max-w-[calc(100vw-2rem)] px-5 pb-2 pt-4 sm:max-w-[calc(100vw-3rem)]"
               role="dialog"
               aria-label={`${count} for you`}
               onClick={(event) => {
@@ -285,13 +285,16 @@ export default function NotesPill({ notes, me = null, children }) {
               <div className="flex items-center justify-between gap-3">
                 <span className="flex items-center gap-2.5 font-mono text-xs uppercase tracking-widest text-data-grey/80">
                   <Dots notes={notes} />
-                  {count} for you
+                  <span className="whitespace-nowrap">
+                    {count}
+                    <span className="hidden sm:inline"> for you</span>
+                  </span>
                 </span>
                 <span className="flex items-center gap-0.5">
                   <button
                     type="button"
                     onClick={hide}
-                    className="rounded-full px-2.5 py-1 font-mono text-[11px] text-data-grey/70 transition-colors hover:bg-paper hover:text-inkwell"
+                    className="whitespace-nowrap rounded-full px-2.5 py-1 font-mono text-[11px] text-data-grey/70 transition-colors hover:bg-paper hover:text-inkwell"
                   >
                     Hide for an hour
                   </button>

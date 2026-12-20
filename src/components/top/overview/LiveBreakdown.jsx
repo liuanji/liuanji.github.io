@@ -200,7 +200,7 @@ export default function LiveTiles({ hosts, allHosts, now }) {
     },
   ];
   return (
-    <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <div className="mb-4 grid grid-cols-2 gap-3 sm:mb-6 sm:gap-4 lg:grid-cols-4">
       {tiles.map((tile) => (
         <BoxTile
           key={tile.key}

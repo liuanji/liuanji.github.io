@@ -70,7 +70,7 @@ export function Segmented({ label, options, value, onChange, className = '' }) {
 // the tile's top-right corner.
 export function StatTile({ label, value, total = null, caption = null, icon = null, className = '' }) {
   return (
-    <div data-cat-perch className={`bg-white rounded-2xl border border-border-light p-5 ${className}`}>
+    <div data-cat-perch className={`bg-white rounded-2xl border border-border-light p-4 sm:p-5 ${className}`}>
       <div className="flex items-start justify-between gap-2">
         <div className="font-mono text-xs text-data-grey">{label}</div>
         {icon && (
@@ -92,12 +92,14 @@ export function StatTile({ label, value, total = null, caption = null, icon = nu
   );
 }
 
+// On phones it is one row the width of the page, its options sharing it evenly
+// (and scrolling sideways should they ever outgrow it), with any short labels.
 export function SegmentedControl({ label, options, value, onChange }) {
   return (
     <div
       role="tablist"
       aria-label={label}
-      className="inline-flex max-w-full flex-wrap gap-1 rounded-xl border border-border-light bg-white p-1"
+      className="flex max-w-full gap-0.5 overflow-x-auto rounded-xl border border-border-light bg-white p-1 [scrollbar-width:none] sm:inline-flex sm:flex-wrap sm:gap-1 [&::-webkit-scrollbar]:hidden"
     >
       {options.map((option) => {
         const active = option.value === value;
@@ -107,15 +109,27 @@ export function SegmentedControl({ label, options, value, onChange }) {
             type="button"
             role="tab"
             aria-selected={active}
+            aria-label={option.label}
             onClick={() => onChange(option.value)}
-            className={`flex items-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors ${
+            className={`flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-1.5 py-2 text-[13px] font-medium transition-colors sm:flex-none sm:gap-2 sm:px-3.5 sm:py-1.5 sm:text-sm ${
               active ? 'bg-inkwell text-white' : 'text-data-grey hover:bg-paper hover:text-inkwell'
             }`}
           >
             {option.dot && (
-              <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: option.dot }} aria-hidden="true" />
+              <span
+                className="h-1.5 w-1.5 flex-shrink-0 rounded-full"
+                style={{ backgroundColor: option.dot }}
+                aria-hidden="true"
+              />
             )}
-            {option.label}
+            {option.short ? (
+              <>
+                <span className="sm:hidden">{option.short}</span>
+                <span className="hidden sm:inline">{option.label}</span>
+              </>
+            ) : (
+              option.label
+            )}
           </button>
         );
       })}

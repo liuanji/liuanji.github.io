@@ -85,7 +85,7 @@ function UptimeRow({ series, status, uptime, rangeAgo, focus, onOpen }) {
   };
 
   return (
-    <div className="px-6 py-5">
+    <div className="px-4 py-4 sm:px-6 sm:py-5">
       <div className="mb-3 flex items-baseline justify-between gap-4">
         <div className="flex min-w-0 items-center gap-2">
           {/* Centred on the name's lowercase letters; an online server's dot
@@ -228,7 +228,7 @@ function LabRow({ rows, uptime, rangeAgo, focus }) {
   return (
     // A little more room above the bars than below the faint axis labels, so
     // the bars look centred in the card.
-    <div className="px-6 pb-4 pt-6">
+    <div className="px-4 pb-3 pt-5 sm:px-6 sm:pb-4 sm:pt-6">
       <div className="relative">
         <div
           role="group"
@@ -338,7 +338,7 @@ export default function UptimeCard({ uptime, hosts, range, onOpen }) {
     <div data-cat-perch className="bg-white rounded-2xl border border-border-light">
       {/* The title and its subtitle as one block on the left; the key and the
           view switch stacked on the right, with room between them. */}
-      <div className="flex flex-col gap-3 border-b border-border-light px-6 pb-4 pt-5 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+      <div className="flex flex-col gap-3 border-b border-border-light px-4 pb-4 pt-4 sm:flex-row sm:px-6 sm:pt-5 sm:items-start sm:justify-between sm:gap-6">
         <div className="min-w-0">
           <h3 className="font-tight font-semibold text-lg text-inkwell">Availability</h3>
           <p className="mt-0.5 text-xs text-data-grey" aria-live="polite">

@@ -21,7 +21,8 @@ const navLinksGroup = [
   { label: 'Contact', href: '#contact' },
 ];
 
-export default function GhostNav() {
+// gutter is its side padding, to line it up with the page's content.
+export default function GhostNav({ gutter = 'px-8' }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const location = useLocation();
   const isHome = location.pathname === '/';
@@ -42,7 +43,7 @@ export default function GhostNav() {
   return (
     <nav className="sticky top-0 z-50 w-full bg-white/95 backdrop-blur-md shadow-sm border-b border-gray-100 transition-all duration-300">
       {/* The navigation bar is now permanently fixed with a white background and slight blur effect */}
-      <div className="max-w-6xl mx-auto px-8 h-16 flex items-center justify-between">
+      <div className={`max-w-6xl mx-auto ${gutter} h-16 flex items-center justify-between`}>
         
         {/* Name and Mini Logo Container */}
         <Link
@@ -113,7 +114,7 @@ export default function GhostNav() {
       {/* Mobile Menu Dropdown */}
       {mobileMenuOpen && (
         <div className="md:hidden absolute top-16 left-0 right-0 bg-white border-b border-gray-100 shadow-lg pb-4">
-          <div className="flex flex-col px-8 pt-4 space-y-4">
+          <div className={`flex flex-col ${gutter} pt-4 space-y-4`}>
             {navLinks.map((link) =>
               link.isPage ? (
                 <Link

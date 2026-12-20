@@ -71,6 +71,8 @@ import { useStoredChoice } from '../hooks/use-stored-choice';
 import { useStoredFlag } from '../hooks/use-stored-flag';
 
 const EASE = [0.16, 1, 0.3, 1];
+// The page's side padding, closer to the edges on phones, whose width the cards need.
+const GUTTER = 'px-4 sm:px-8';
 const FILE_KEY = /^[a-z0-9][a-z0-9._-]*$/;
 
 function Freshness({ overview, now }) {
@@ -130,7 +132,7 @@ function PeriodTiles({ period, range, history, scope, powerLimit }) {
           Only {formatObserved(period.observed_hours)} of data so far in this period.
         </p>
       )}
-      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="mb-4 grid grid-cols-2 gap-3 sm:mb-6 sm:gap-4 lg:grid-cols-4">
         <TrendTile
           metric="busy"
           {...trend}
@@ -376,22 +378,22 @@ export default function Top() {
 
   return (
     <div className="bg-paper min-h-screen page-enter-flat">
-      <GhostNav />
-      <main className="pt-24 pb-28">
-        <div className="max-w-6xl mx-auto px-8">
+      <GhostNav gutter={GUTTER} />
+      <main className="pt-10 pb-24 sm:pt-24 sm:pb-28">
+        <div className={`max-w-6xl mx-auto ${GUTTER}`}>
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, ease: EASE }}
-            className="mb-10"
+            className="mb-8 sm:mb-10"
           >
-            <div className="font-mono text-sm text-data-grey mb-3">Lab Compute</div>
-            <h1 className="font-tight font-bold text-5xl lg:text-6xl text-inkwell">Servers</h1>
-            <p className="text-data-grey mt-4 max-w-2xl text-base leading-relaxed">
+            <div className="font-mono text-sm text-data-grey mb-2 sm:mb-3">Lab Compute</div>
+            <h1 className="font-tight font-bold text-4xl sm:text-5xl lg:text-6xl text-inkwell">Servers</h1>
+            <p className="text-data-grey mt-3 max-w-2xl text-base leading-relaxed sm:mt-4">
               Live usage of the Tractable Bakery Lab&apos;s servers.
             </p>
             {gpuStatusUrl && token && (
-              <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:mt-6 sm:gap-3">
                 <Freshness overview={overview} now={now} />
                 <span className="font-mono text-xs text-data-grey">
                   <CatButton
@@ -433,7 +435,7 @@ export default function Top() {
             >
               {/* Notices live in the pill in the corner; only urgent ones (the bakery closed, a GPU running hot, a nearly full disk) also get a banner here. */}
               {(closed || overheated.length > 0 || cleanupIsUrgent(cleanups) || growthIsUrgent(growths)) && (
-                <div className="mb-10 space-y-3">
+                <div className="mb-8 space-y-3 sm:mb-10">
                   {/* While the bakery is closed its note has the top to itself; the
                       others wait in the pill. */}
                   {closed ? (
@@ -466,7 +468,7 @@ export default function Top() {
                 <SharedBanner items={shared} onOpen={hosts.length > 1 ? showHost : undefined} />
               </NotesPill>
               {hosts.length > 1 && (
-                <div id="top-servers" className="mb-8 scroll-mt-28">
+                <div id="top-servers" className="mb-6 scroll-mt-24 sm:mb-8 sm:scroll-mt-28">
                   <SegmentedControl
                     label="Server"
                     options={hostOptions}
@@ -476,7 +478,7 @@ export default function Top() {
                 </div>
               )}
 
-              <section className="mb-16" aria-labelledby="top-now">
+              <section className="mb-12 sm:mb-16" aria-labelledby="top-now">
                 <h2 id="top-now" className="sr-only">
                   Right now
                 </h2>
@@ -574,13 +576,13 @@ export default function Top() {
                 </div>
               </section>
 
-              <section id="storage" className="mt-16 scroll-mt-28" aria-labelledby="top-storage">
+              <section id="storage" className="mt-12 scroll-mt-24 sm:mt-16 sm:scroll-mt-28" aria-labelledby="top-storage">
                 <h2 id="top-storage" className="sr-only">
                   Storage
                 </h2>
                 <SectionLabel>Storage</SectionLabel>
                 {diskHosts.length ? (
-                  <div className={`grid gap-6 ${diskHosts.length > 1 ? 'lg:grid-cols-3' : ''}`}>
+                  <div className={`grid gap-4 sm:gap-6 ${diskHosts.length > 1 ? 'lg:grid-cols-3' : ''}`}>
                     {diskHosts.map((item) => (
                       <DiskCard key={item.name} host={item} now={now} stacked={diskHosts.length > 1} range={range} />
                     ))}
@@ -598,7 +600,7 @@ export default function Top() {
         </div>
       </main>
       <footer className="py-8 border-t border-border-light">
-        <div className="max-w-6xl mx-auto px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div className={`max-w-6xl mx-auto ${GUTTER} flex flex-col sm:flex-row items-center justify-between gap-4`}>
           <div className="font-mono text-xs text-data-grey/60">{myCopyrightBody}</div>
           <div className="font-mono text-xs text-data-grey/40">{myUpdateInfo}</div>
         </div>

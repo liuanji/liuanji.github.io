@@ -80,18 +80,17 @@ function UsageRing({ gpu }) {
   const compute = useGrowingShare(gpu.utilization / 100);
   const memory = useGrowingShare(gpu.memory_total_mb ? gpu.memory_used_mb / gpu.memory_total_mb : 0);
   return (
-    <div className="relative flex-shrink-0" style={{ width: RING.size, height: RING.size }}>
+    <div className="relative h-[52px] w-[52px] flex-shrink-0 sm:h-16 sm:w-16">
       <svg
-        width={RING.size}
-        height={RING.size}
         viewBox={`0 0 ${RING.size} ${RING.size}`}
+        className="h-full w-full"
         aria-hidden="true"
         data-cat-ring
       >
         <Arc radius={RING.outer} width={RING.outerWidth} share={compute} series={RING_SERIES.compute} />
         <Arc radius={RING.inner} width={RING.innerWidth} share={memory} series={RING_SERIES.memory} />
       </svg>
-      <span className="absolute inset-0 flex items-center justify-center font-tight text-[13px] font-semibold tabular-nums text-inkwell">
+      <span className="absolute inset-0 flex items-center justify-center font-tight text-[11px] font-semibold tabular-nums text-inkwell sm:text-[13px]">
         {Math.round(compute * 100)}%
       </span>
     </div>
@@ -206,15 +205,16 @@ function TileBolt({ amount, charge }) {
 
 // Each GPU sits on a faint grey panel, or a soft red one when hot: temperature
 // is worth a closer look, while high power is normal under load and only shows
-// its icon. On phones the icons sit beside the GPU's name, as its ring leaves
-// no room in the corner. On wider screens the tile is a button that opens the
-// GPU's details. With reservations on, the top-left corner reserves the GPU or
-// shows its holder's mark, which tells who and for how long. The viewer's own
-// reservations get a lavender bookmark and tint; others' a grey lock and a
-// dashed grey edge. On a reserved GPU someone else runs on, the mark and the
-// runner's name turn amber, and the tile is outlined in amber when the runner
-// is the viewer. Above OVERHEAT_C the tile turns red with a pulsing halo, a red
-// thermometer in its corner and its temperature in red, whatever else is going on.
+// its icon. On phones the tiles go two abreast, each with its ring on the left
+// and its readings beside it. On wider screens the tile is a button that opens
+// the GPU's details. With reservations on, the top-left corner (on phones the
+// top-right, clear of the ring) reserves the GPU or shows its holder's mark,
+// which tells who and for how long. The viewer's own reservations get a
+// lavender bookmark and tint; others' a grey lock and a dashed grey edge. On a
+// reserved GPU someone else runs on, the mark and the runner's name turn amber,
+// and the tile is outlined in amber when the runner is the viewer. Above
+// OVERHEAT_C the tile turns red with a pulsing halo, a red thermometer in its
+// corner and its temperature in red, whatever else is going on.
 function GpuRing({ gpu, host, interactive, now, reserving }) {
   const overheated = isOverheated(gpu);
   const hot = overheated || temperatureLevel(gpu.temperature_c) === 'hot';
@@ -230,6 +230,8 @@ function GpuRing({ gpu, host, interactive, now, reserving }) {
   const clash = clashingUsers(gpu, reservation);
   const meClashing = Boolean(reserving) && clash.includes(reserving.me);
   const mine = Boolean(reservation) && reservation.user === reserving.me;
+  // Reserved, and nobody on it yet.
+  const waiting = Boolean(reservation) && !gpu.users.length;
   const label = describe(gpu, host, reservation);
   const Tile = interactive ? 'button' : 'div';
   // The bakery cat may visit a running GPU's tile (data-cat-gpu, busy, and how
@@ -246,7 +248,7 @@ function GpuRing({ gpu, host, interactive, now, reserving }) {
       {...(interactive
         ? { type: 'button', 'aria-label': `${label}. Show details.` }
         : { role: 'img', 'aria-label': label, title: label })}
-      className={`relative flex h-full w-full min-w-0 flex-col items-center rounded-2xl px-1.5 pb-2.5 pt-3 transition-colors ${
+      className={`relative flex h-full w-full min-w-0 items-center gap-2 rounded-2xl py-2 pl-2 pr-1.5 transition-colors sm:flex-col sm:gap-0 sm:px-1.5 sm:pb-2.5 sm:pt-3 ${
         hot
           ? 'bg-[#B33A3A]/[0.07]'
           : mine
@@ -270,7 +272,7 @@ function GpuRing({ gpu, host, interactive, now, reserving }) {
         // Too hot: a red thermometer where the heat icons sit, and the
         // temperature in red where the memory usually is.
         <ThermometerSun
-          className="absolute right-1.5 top-1.5 h-4 w-4 motion-safe:animate-pulse"
+          className="absolute right-1.5 top-1.5 hidden h-4 w-4 motion-safe:animate-pulse sm:block"
           style={{ color: overheatColor(gpu.temperature_c) }}
           strokeWidth={2.25}
           aria-hidden="true"
@@ -284,18 +286,42 @@ function GpuRing({ gpu, host, interactive, now, reserving }) {
         />
       )}
       <UsageRing gpu={gpu} />
-      <div className="mt-2 flex items-center gap-1 whitespace-nowrap font-mono text-[11px] text-data-grey">
+      {/* On phones, beside the ring, a line each: which GPU, its memory (its
+          temperature when too hot, as below) with its heat, and who is on it. */}
+      <div className="min-w-0 flex-1 space-y-0.5 font-mono text-[11px] leading-4 text-data-grey sm:hidden">
+        <div className="whitespace-nowrap">GPU {gpu.index}</div>
+        <div className="flex h-4 items-center gap-1 whitespace-nowrap">
+          {overheated ? (
+            <span className="font-medium" style={{ color: overheatColor(gpu.temperature_c) }}>
+              {Math.round(gpu.temperature_c)}°C
+            </span>
+          ) : waiting ? (
+            // A size smaller, as on wider screens, to fit the narrowest phones.
+            <span className="text-[10px]">Reserved by</span>
+          ) : (
+            <span className="text-data-grey/60">{formatMemory(gpu.memory_used_mb)}</span>
+          )}
+          <HeatIcons temperature={overheated ? null : temperature} power={power} charge={charge} className="flex" />
+        </div>
+        <div className="flex">
+          {waiting ? (
+            <span className="truncate">{mine ? 'you' : reservation.user}</span>
+          ) : (
+            <UserLabel gpu={gpu} reservation={reservation} me={reserving?.me} clash={clash.length > 0} />
+          )}
+        </div>
+      </div>
+      <div className="mt-2 hidden items-center gap-1 whitespace-nowrap font-mono text-[11px] text-data-grey sm:flex">
         GPU {gpu.index}
         {overheated ? (
           <span className="font-medium" style={{ color: overheatColor(gpu.temperature_c) }}>
             · {Math.round(gpu.temperature_c)}°C
           </span>
         ) : (
-          <span className="hidden text-data-grey/60 sm:inline">· {formatMemory(gpu.memory_used_mb)}</span>
+          <span className="text-data-grey/60">· {formatMemory(gpu.memory_used_mb)}</span>
         )}
-        <HeatIcons temperature={temperature} power={power} charge={charge} className="flex sm:hidden" />
       </div>
-      <div className="mt-1 flex w-full justify-center font-mono text-[11px]">
+      <div className="mt-1 hidden w-full justify-center font-mono text-[11px] sm:flex">
         <UserLabel gpu={gpu} reservation={reservation} me={reserving?.me} clash={clash.length > 0} />
       </div>
     </Tile>
@@ -324,7 +350,7 @@ function GpuRing({ gpu, host, interactive, now, reserving }) {
         now={now}
         onReserve={reserving.reserve}
         onRelease={reserving.release}
-        className="absolute left-0.5 top-0.5 sm:left-1 sm:top-1"
+        className="absolute right-0.5 top-0.5 sm:left-1 sm:right-auto sm:top-1"
       />
     </div>
   );
@@ -396,7 +422,7 @@ function SystemMeters({ system, host, gpus, interactive, token }) {
   const ramKnown = system.memory_used_mb != null && system.memory_total_mb;
   const ram = ramKnown ? ramLevel(system.memory_used_mb, system.memory_total_mb) : null;
   return (
-    <span className="flex items-center gap-6">
+    <span className="flex items-center gap-5 sm:gap-6">
       {system.cpu_percent != null && (
         <HeaderMeter
           label="CPU"
@@ -443,16 +469,19 @@ function SystemMeters({ system, host, gpus, interactive, token }) {
           }
         />
       )}
+      {/* Left out on phones: there is no room, and the summary above says as much. */}
       {gpus.length > 0 && (
-        <HeaderMeter
-          label="GPU"
-          Glyph={RackGlyph}
-          share={busy / gpus.length}
-          count={gpus.length}
-          title={`GPUs ${busy} of ${gpus.length} in use`}
-          series={RING_SERIES.compute}
-          details={interactive ? <GpuOverview host={{ name: host, gpus }} token={token} /> : null}
-        />
+        <span className="hidden sm:contents">
+          <HeaderMeter
+            label="GPU"
+            Glyph={RackGlyph}
+            share={busy / gpus.length}
+            count={gpus.length}
+            title={`GPUs ${busy} of ${gpus.length} in use`}
+            series={RING_SERIES.compute}
+            details={interactive ? <GpuOverview host={{ name: host, gpus }} token={token} /> : null}
+          />
+        </span>
       )}
     </span>
   );
@@ -467,7 +496,7 @@ function CompactHost({ host, now, interactive, onOpen, reserving, token }) {
   // Not reporting: the GPUs fade back behind a note saying so.
   const down = outdated || host.status === 'error';
   return (
-    <article data-cat-perch className="bg-white rounded-2xl border border-border-light px-4 pb-3 pt-4 sm:px-5">
+    <article data-cat-perch className="bg-white rounded-2xl border border-border-light px-3 pb-3 pt-3.5 sm:px-5 sm:pt-4">
       {/* One line on wider screens; on phones the status moves up beside the
           name, and the summary and CPU/RAM take a line each. */}
       <header className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-2 px-1">
@@ -501,7 +530,7 @@ function CompactHost({ host, now, interactive, onOpen, reserving, token }) {
       {host.gpus.length ? (
         <div className="relative">
           <div
-            className={`grid grid-cols-4 gap-1 transition-opacity sm:gap-2 lg:grid-cols-8 ${down ? 'opacity-25 grayscale' : ''}`}
+            className={`grid grid-cols-2 gap-1.5 transition-opacity sm:grid-cols-4 sm:gap-2 lg:grid-cols-8 ${down ? 'opacity-25 grayscale' : ''}`}
           >
             {host.gpus.map((gpu) => (
               <GpuRing

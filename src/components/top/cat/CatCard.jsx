@@ -358,13 +358,14 @@ function CatDetails({ meal, roaming, onRoam, quiet, onQuiet, onScrapbook }) {
           </>
         )}
       </dl>
-      {/* Letting it out to roam the page (treats and toys are in its menu, a click on it away). */}
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border-light pt-3">
+      {/* Letting it out to roam the page (treats and toys are in its menu, a
+          click on it away). Not on phones, where it never roams (Top.jsx). */}
+      <div className="mt-3 hidden flex-wrap items-center justify-between gap-2 border-t border-border-light pt-3 sm:flex">
         <Switch label={`Let ${NAME} roam the page`} checked={roaming} onChange={onRoam} />
         {roaming && <ActionsMenu quiet={quiet} />}
       </div>
       {/* Quiet mode: it plays without moving or shaking anything of the page's. */}
-      <div className="mt-2 flex items-center">
+      <div className="mt-2 hidden items-center sm:flex">
         <Switch label="Quiet mode: no moving cards" checked={Boolean(quiet)} onChange={onQuiet} />
       </div>
     </div>

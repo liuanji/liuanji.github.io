@@ -261,7 +261,9 @@ export default function MilestoneBadge({ lifetime, pace = null }) {
         align="end"
         sideOffset={8}
         collisionPadding={16}
-        className="flex max-h-[var(--radix-popover-content-available-height)] w-96 flex-col rounded-2xl border-border-light bg-white p-5 shadow-xl"
+        // Its pyramid stays put while the rest scrolls; on phones, too short for
+        // that, the whole box does.
+        className="flex max-h-[var(--radix-popover-content-available-height)] w-96 flex-col rounded-2xl border-border-light bg-white p-5 shadow-xl max-sm:overflow-y-auto max-sm:overflow-x-hidden max-sm:overscroll-contain"
       >
         <div className="flex-shrink-0 text-center">
           <PastryMountain reached={reached} />
@@ -278,7 +280,7 @@ export default function MilestoneBadge({ lifetime, pace = null }) {
 
         {/* On a short screen the rest scrolls under the pile, which stays put so its
             hover lines are never clipped. */}
-        <div className="-mr-2 min-h-0 overflow-y-auto overscroll-contain pr-2 [scrollbar-width:thin]">
+        <div className="-mr-2 min-h-0 overflow-y-auto overscroll-contain pr-2 [scrollbar-width:thin] max-sm:mr-0 max-sm:flex-shrink-0 max-sm:overflow-visible max-sm:pr-0">
           {lifetime.models.length > 0 && (
             <ul className="mt-4 space-y-1 border-t border-border-light pt-3">
               {lifetime.models.map((model) => (

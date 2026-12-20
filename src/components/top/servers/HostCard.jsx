@@ -27,8 +27,9 @@ import {
 const ROW_GRID =
   'grid grid-cols-2 gap-x-4 gap-y-2 md:grid-cols-[5.25rem_7rem_minmax(0,1fr)_minmax(0,1fr)_7.5rem_minmax(0,1.2fr)] md:items-center md:gap-x-6';
 // The reservation column sits beside each row's button, as a button cannot hold
-// another; on phones it shrinks to its icon, beside the temperature line.
-const RESERVE_COLUMN = 'w-9 flex-shrink-0 md:w-36';
+// another; on phones it shrinks to its icon, in the row's corner, at the end of
+// the temperature line.
+const RESERVE_COLUMN = 'absolute right-3 top-2.5 sm:right-5 md:static md:w-36 md:flex-shrink-0';
 
 // In GPU rows the column headers name each meter on wide screens, so the label
 // only shows on narrow ones unless alwaysLabel is set. A warm or hot level
@@ -95,7 +96,7 @@ function SystemStrip({ system, host, interactive, timeline }) {
   const ram = ramKnown ? ramLevel(system.memory_used_mb, system.memory_total_mb) : null;
   const meterBox = '-mx-2 -my-1.5 rounded-lg px-2 py-1.5 hover:bg-white data-[state=open]:bg-white';
   return (
-    <div className="grid gap-x-6 gap-y-3 border-b border-border-light bg-paper/60 px-6 py-3.5 sm:grid-cols-2">
+    <div className="grid gap-x-6 gap-y-3 border-b border-border-light bg-paper/60 px-4 py-3.5 sm:grid-cols-2 sm:px-6">
       <Opens
         details={interactive && cpu != null ? <CpuDeepDetails host={host} system={system} timeline={timeline} /> : null}
         width="w-[440px]"
@@ -182,7 +183,7 @@ function RowMeter({ label, value, max, display, format = null, series, valueWidt
 // faint mark that reserves it.
 function ReserveCell({ gpu, host, reservation, reserving, now }) {
   return (
-    <div className={`${RESERVE_COLUMN} flex items-center gap-1.5 pr-3 pt-2.5 md:pr-3 md:pt-0`}>
+    <div className={`${RESERVE_COLUMN} flex items-center gap-1.5 md:pr-3`}>
       <ReserveControl
         host={host}
         gpu={gpu}
@@ -253,7 +254,7 @@ function GpuRow({ gpu, host, interactive, now, reserving, timeline }) {
       }
       width="w-[600px]"
       label={`${host} GPU ${gpu.index}, ${Math.round(gpu.utilization)}% compute`}
-      className={`${ROW_GRID} py-3 pl-6 ${reserving ? 'pr-2' : `pr-6 ${shading}`}`}
+      className={`${ROW_GRID} px-4 py-3 sm:px-6 ${reserving ? 'md:pr-2' : shading}`}
     >
       <div className="order-1 flex items-center gap-2 md:order-none">
         <span
@@ -299,7 +300,9 @@ function GpuRow({ gpu, host, interactive, now, reserving, timeline }) {
         />
       </div>
       {/* The negative margins cancel the readings' padding, so plain values line up as before. */}
-      <div className="order-2 -mr-1 whitespace-nowrap text-right font-mono text-xs tabular-nums text-data-grey md:order-none md:-ml-1 md:mr-0 md:text-left">
+      <div
+        className={`order-2 whitespace-nowrap text-right font-mono text-xs tabular-nums text-data-grey md:order-none md:-ml-1 md:mr-0 md:text-left ${reserving ? 'mr-5' : '-mr-1'}`}
+      >
         {/* A fixed slot, as wide as the hot badge, so the power lines up in every row. */}
         <span className="inline-block w-[3.4rem] md:text-left">
           {overheated ? (
@@ -351,7 +354,7 @@ function GpuRow({ gpu, host, interactive, now, reserving, timeline }) {
   if (!reserving) return row;
   return (
     <div
-      className={`flex items-start md:items-center ${overheated ? '' : mine ? 'bg-[#8478D6]/[0.06]' : ''} ${
+      className={`relative flex items-start md:items-center ${overheated ? '' : mine ? 'bg-[#8478D6]/[0.06]' : ''} ${
         overheated ? '' : meClashing ? 'shadow-[inset_3px_0_0_#E8B14F]' : mine ? 'shadow-[inset_3px_0_0_#8478D6]' : ''
       } ${shading}`}
     >
@@ -366,7 +369,7 @@ function GpuRow({ gpu, host, interactive, now, reserving, timeline }) {
 // only what its grid needs, and this week's GPU time takes the rest.
 function ServerInsights({ host, timeline, stats }) {
   return (
-    <div className="grid gap-x-10 gap-y-6 border-t border-border-light px-6 py-5 lg:grid-cols-[22rem_minmax(0,1fr)_auto]">
+    <div className="grid gap-x-10 gap-y-6 border-t border-border-light px-4 py-5 sm:px-6 lg:grid-cols-[22rem_minmax(0,1fr)_auto]">
       <section aria-label="CPU and RAM by user">
         <h4 className="mb-3 font-mono text-[11px] uppercase tracking-wider text-data-grey/70">CPU &amp; RAM by user</h4>
         <PeoplePanel system={host.system} />
@@ -412,12 +415,16 @@ export default function HostCard({ host, now, reserving = null, token }) {
   const dim = outdated ? 'opacity-50' : undefined;
   return (
     <article data-cat-perch className="bg-white rounded-2xl border border-border-light overflow-hidden">
-      <header className="flex flex-col gap-3 border-b border-border-light px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
+      {/* On phones the status sits beside the name, and the GPUs' line under
+          both, in full. */}
+      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-border-light px-4 py-3.5 sm:flex-nowrap sm:gap-y-3 sm:px-6 sm:py-4">
+        <div className="contents min-w-0 sm:block">
           <h3 className="font-tight font-semibold text-lg text-inkwell leading-tight">{host.name}</h3>
           {host.gpus.length > 0 && (
-            <div className="mt-0.5 truncate font-mono text-xs text-data-grey">
-              {host.gpus.length} × {gpuModels(host.gpus)} · {busy} in use
+            <div className="order-last w-full font-mono text-xs leading-relaxed text-data-grey sm:mt-0.5 sm:truncate sm:leading-4">
+              {host.gpus.length} × {gpuModels(host.gpus)}
+              <span className="hidden sm:inline"> · </span>
+              <span className="block sm:inline">{busy} in use</span>
             </div>
           )}
         </div>
@@ -463,7 +470,7 @@ export default function HostCard({ host, now, reserving = null, token }) {
             {down && <DownNotice host={host} now={now} />}
           </div>
         ) : (
-          <p className="px-6 py-8 text-sm text-data-grey">No data from this server right now.</p>
+          <p className="px-4 py-8 text-sm text-data-grey sm:px-6">No data from this server right now.</p>
         )}
         <div className={dim}>
           <ServerInsights host={host} timeline={timeline} stats={stats} />

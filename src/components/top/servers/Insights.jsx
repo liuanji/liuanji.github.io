@@ -240,7 +240,7 @@ export function PeoplePanel({ system }) {
       {users.map((user) => (
         <li
           key={user.user}
-          className="grid grid-cols-[minmax(0,6.5rem)_4.5rem_minmax(0,1fr)_4rem] items-center gap-3 font-mono text-xs"
+          className="grid grid-cols-[minmax(0,5.5rem)_4.25rem_minmax(0,1fr)_3.25rem] items-center gap-2 font-mono text-xs sm:grid-cols-[minmax(0,6.5rem)_4.5rem_minmax(0,1fr)_4rem] sm:gap-3"
         >
           <span className="flex min-w-0 items-center gap-1.5 text-inkwell">
             <span

@@ -165,7 +165,7 @@ function PeriodChart({ series, range, title, user }) {
             viewBox={`0 0 ${width} ${height}`}
             role="img"
             aria-label={`${user}'s GPUs in use, ${title.toLowerCase()}: up to ${formatGpus(peak)}`}
-            className="block"
+            className="block h-auto max-w-full"
             onPointerMove={(event) => {
               const box = event.currentTarget.getBoundingClientRect();
               const index = Math.round((event.clientX - box.left - axis) / step);

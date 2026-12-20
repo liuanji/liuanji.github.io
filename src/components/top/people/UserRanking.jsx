@@ -82,8 +82,9 @@ export default function UserRanking({
       : null;
   return (
     <div data-cat-perch className="bg-white rounded-2xl border border-border-light overflow-hidden">
-      {/* The milestone badge sits at the right, centred on the title and subtitle. */}
-      <div className="flex items-center justify-between gap-4 border-b border-border-light px-6 pb-4 pt-5">
+      {/* The milestone badge sits at the right, centred on the title and
+          subtitle; on phones, under them. */}
+      <div className="flex flex-col items-start gap-3 border-b border-border-light px-4 pb-4 pt-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-6 sm:pt-5">
         <div className="min-w-0">
           <h3 className="font-tight font-semibold text-lg text-inkwell">GPU time by user</h3>
           <p className="mt-0.5 text-xs text-data-grey" aria-live="polite">
@@ -99,13 +100,14 @@ export default function UserRanking({
             <thead>
               <tr className="whitespace-nowrap font-mono text-[11px] uppercase tracking-wider text-data-grey/70">
                 {/* Fixed-width blocks keep # and User at their widths beside the spare column. */}
-                <th scope="col" className="py-2.5 pl-6 text-left font-normal">
-                  <div className="w-6">#</div>
+                <th scope="col" className="py-2.5 pl-4 text-left font-normal sm:pl-6">
+                  <div className="w-5 sm:w-6">#</div>
                 </th>
                 <th scope="col" className="py-2.5 pr-4 text-left font-normal">
                   <div className="sm:w-40">User</div>
                 </th>
-                <th scope="col" className="py-2.5 pr-6 text-left font-normal">
+                {/* On phones there is no spare column: the bars take the width. */}
+                <th scope="col" className="w-full py-2.5 pr-4 text-left font-normal sm:w-auto sm:pr-6">
                   GPU-hours
                 </th>
                 <th scope="col" className="hidden py-2.5 pr-8 text-left font-normal sm:table-cell">
@@ -129,7 +131,7 @@ export default function UserRanking({
                     Servers
                   </th>
                 )}
-                <th className={`w-full p-0 ${showHosts ? 'md:hidden' : ''}`} aria-hidden="true" />
+                <th className={`hidden w-full p-0 sm:table-cell ${showHosts ? 'md:hidden' : ''}`} aria-hidden="true" />
               </tr>
             </thead>
             <tbody className="divide-y divide-border-light border-t border-border-light">
@@ -141,11 +143,11 @@ export default function UserRanking({
                   onPointerLeave={(event) => event.pointerType === 'mouse' && setFocused(null)}
                   onClick={() => setFocused((current) => (current === user.username ? null : user.username))}
                 >
-                  <td className="py-3 pl-6 font-mono text-xs text-data-grey">
-                    <div className="w-6">{index + 1}</div>
+                  <td className="py-3 pl-4 font-mono text-xs text-data-grey sm:pl-6">
+                    <div className="w-5 sm:w-6">{index + 1}</div>
                   </td>
                   <td className="py-3 pr-4 font-mono text-sm text-inkwell">
-                    <div className="truncate sm:w-40">
+                    <div className="max-w-[7.5rem] truncate sm:w-40 sm:max-w-none">
                       <BakerName
                         user={user}
                         profile={bakers?.[user.username]}
@@ -157,10 +159,10 @@ export default function UserRanking({
                       />
                     </div>
                   </td>
-                  <td className="py-3 pr-6">
+                  <td className="py-3 pr-4 sm:pr-6">
                     {/* Fixed widths keep every row's track the same length. */}
                     <div className="flex items-center gap-3">
-                      <div className="hidden h-2 w-40 flex-shrink-0 sm:block" aria-hidden="true">
+                      <div className="h-2 min-w-0 flex-1 sm:w-40 sm:flex-none" aria-hidden="true">
                         <div
                           className="h-full rounded-r-[4px]"
                           style={{
@@ -169,7 +171,7 @@ export default function UserRanking({
                           }}
                         />
                       </div>
-                      <span className="w-14 flex-shrink-0 whitespace-nowrap font-mono text-xs tabular-nums text-inkwell">
+                      <span className="w-14 flex-shrink-0 whitespace-nowrap text-right font-mono text-xs tabular-nums text-inkwell sm:text-left">
                         {formatHours(user.gpu_hours)} h
                       </span>
                     </div>
@@ -204,7 +206,7 @@ export default function UserRanking({
                       </div>
                     </td>
                   )}
-                  <td className={`p-0 ${showHosts ? 'md:hidden' : ''}`} aria-hidden="true" />
+                  <td className={`hidden p-0 sm:table-cell ${showHosts ? 'md:hidden' : ''}`} aria-hidden="true" />
                 </tr>
               ))}
             </tbody>
@@ -225,7 +227,7 @@ export default function UserRanking({
           )}
         </div>
       ) : (
-        <p className="px-6 py-8 text-sm text-data-grey">No GPU usage recorded in this period.</p>
+        <p className="px-4 py-8 text-sm text-data-grey sm:px-6">No GPU usage recorded in this period.</p>
       )}
     </div>
   );
