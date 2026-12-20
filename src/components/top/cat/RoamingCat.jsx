@@ -529,6 +529,8 @@ function notesIn(...shown) {
 // notes pill's right end, since it grows leftwards as it opens.
 const fromEnd = (perch, edge) => (perch.hasAttribute('data-cat-notes') ? edge.right : edge.left);
 const easeInOut = (k) => (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
+// How far round, in degrees, a ball of radius r goes in rolling px along an edge.
+const rolled = (px, r) => (px / r) * (180 / Math.PI);
 // Two poses taken in turn, every so many milliseconds: the strides of a run.
 const strides = (one, two, every) => (time) => (Math.floor(time / every) % 2 ? one : two);
 
@@ -4893,7 +4895,8 @@ export default function RoamingCat({ onHome, meal, peek = false, quiet = false }
       // thing away along its edge ("hmph"), and off it rolls.
       durian: () => {
         const dir = roomy();
-        let at = onEdge(state.x + dir * 50);
+        const start = onEdge(state.x + dir * 50);
+        let at = start;
         const fruit = (extra = {}) => putThing({ kind: 'durian', x: at, y: state.y, ...extra });
         return [
           {
@@ -4920,7 +4923,7 @@ export default function RoamingCat({ onHome, meal, peek = false, quiet = false }
               state.x = at - dir * 24;
               // Rolling, its smell still rising straight up off it.
               putThing([
-                { kind: 'durian', x: at, y: state.y, rotate: dir * 160 * k },
+                { kind: 'durian', x: at, y: state.y, rotate: rolled(at - start, 11) },
                 { kind: 'durian', variant: 'smell', x: at, y: state.y, count: 1 },
               ]);
             },
@@ -4935,7 +4938,7 @@ export default function RoamingCat({ onHome, meal, peek = false, quiet = false }
                   kind: 'durian',
                   x: step.from + dir * 90 * k,
                   y: state.y,
-                  rotate: dir * (160 + 400 * k),
+                  rotate: rolled(step.from + dir * 90 * k - start, 11),
                   opacity: k > 0.6 ? 0 : 1,
                 },
                 { kind: 'durian', variant: 'smell', x: step.from + dir * 90 * k, y: state.y, count: 1 - k },
@@ -5657,7 +5660,8 @@ export default function RoamingCat({ onHome, meal, peek = false, quiet = false }
           frame: (step, time, k) => {
             const eased = 1 - (1 - k) ** 2;
             at = onEdge(step.at + dir * far * eased);
-            stone({ rotate: dir * far * 6 * eased });
+            // Over and over, whole turns, to rest on its flat side again.
+            stone({ rotate: dir * 360 * Math.ceil(far / 40) * eased });
           },
         });
         const trail = () => ({
@@ -7866,7 +7870,7 @@ export default function RoamingCat({ onHome, meal, peek = false, quiet = false }
           const ball = state.ball;
           const roll = Math.min(1, (time - ball.at) / 1600);
           const x = ball.x + (ball.to - ball.x) * (1 - (1 - roll) ** 2);
-          putThing({ kind: 'yarn', x, y: state.y, rotate: x * 5 });
+          putThing({ kind: 'yarn', x, y: state.y, rotate: rolled(x - ball.x, 5.5) });
           const gap = x - state.x;
           if (Math.abs(gap) > 26) state.x += Math.sign(gap) * Math.min(Math.abs(gap) - 26, CHASE * 1.6 * dt);
           along();

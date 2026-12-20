@@ -2064,6 +2064,19 @@ const REACH = {
   smear: 30,
   bonk: 30,
 };
+// What rolls or tumbles stands on its base but turns about its middle, this far
+// above it: turned about its base, a ball's middle would circle the edge it
+// rolls along. (The rest are drawn round their middle already, or turn about
+// their base or wherever they are held.)
+const MIDDLE = {
+  yarn: 6,
+  croissant: 3.7,
+  mouse: 5.8,
+  pebble: 2.4,
+  durian: 9,
+  kicker: 6,
+  pastry: 5.5,
+};
 
 // What it may wish for in a thought bubble, as its label puts it: a toy to
 // play with, a treat, or a dance.
@@ -2200,6 +2213,7 @@ export function CatThing({
 }) {
   const Thing = THINGS[kind];
   const reach = REACH[kind];
+  const middle = (MIDDLE[kind] ?? 0) * scale;
   if (!Thing) return null;
   return (
     <svg
@@ -2213,7 +2227,7 @@ export function CatThing({
         opacity,
       }}
     >
-      <g transform={`rotate(${rotate}) scale(${scale * flip} ${scale})`}>
+      <g transform={`rotate(${rotate} 0 ${-middle}) scale(${scale * flip} ${scale})`}>
         <Thing
           count={count}
           string={string}
