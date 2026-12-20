@@ -1,0 +1,13 @@
+{
+  "same": {
+    "Steering visuomotor policy in open worlds via cross-view goal alignment": "cai2026rocket2",
+    "Describe, explain, plan and select: interactive planning with llms enables open-world multi-task agents": "wang2023describe",
+    "Scaling tractable probabilistic circuits: A systems perspective, 2024": "liu2024scaling",
+    "Symmetry-Preserving Diffusion Models via Target Symmetrization": "tong2025raoblackwell"
+  },
+  "skip": {
+    "Scalable Analysis of Probabilistic Models and Programs (Dagstuhl Seminar 23241)": "Anji is not listed as an author",
+    "GROOT-1.5: Learning to Follow Multi-Modal Instructions from Weak Supervision": "workshop paper",
+    "Structural Bottleneck Reasoning: Efficient Medical VQA via Concept Alignment": "workshop paper"
+  }
+}
