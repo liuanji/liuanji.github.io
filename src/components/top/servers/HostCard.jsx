@@ -1,5 +1,4 @@
 import { TriangleAlert } from 'lucide-react';
-import { useIsMobile } from '@/hooks/use-mobile';
 import { HostStatus } from './HostPacking';
 import { HISTORY_REFRESH_MS, LEVEL_SERIES, READING_STYLES, RESERVATION_CLASH, SERIES } from '../shared/config';
 import { DownNotice } from '../shared/controls';
@@ -71,8 +70,8 @@ function Meter({ label, value, max, display, format = null, series, level = null
   );
 }
 
-// A part of the card that opens a detail box on wider screens: a button with
-// the box when there is one, otherwise a plain block.
+// A part of the card that opens a detail box: a button with the box when there
+// is one, otherwise a plain block.
 function Opens({ details, width, label, className, children }) {
   if (!details) return <div className={className}>{children}</div>;
   return (
@@ -88,9 +87,9 @@ function Opens({ details, width, label, className, children }) {
   );
 }
 
-// The server as a whole: CPU load across all cores and RAM in use. On wider
-// screens each opens its box, as in the compact view.
-function SystemStrip({ system, host, interactive, timeline }) {
+// The server as a whole: CPU load across all cores and RAM in use. Each
+// opens its box, as in the compact view.
+function SystemStrip({ system, host, timeline }) {
   const cpu = system.cpu_percent;
   const ramKnown = system.memory_used_mb != null && system.memory_total_mb;
   const ram = ramKnown ? ramLevel(system.memory_used_mb, system.memory_total_mb) : null;
@@ -98,7 +97,7 @@ function SystemStrip({ system, host, interactive, timeline }) {
   return (
     <div className="grid gap-x-6 gap-y-3 border-b border-border-light bg-paper/60 px-4 py-3.5 sm:grid-cols-2 sm:px-6">
       <Opens
-        details={interactive && cpu != null ? <CpuDeepDetails host={host} system={system} timeline={timeline} /> : null}
+        details={cpu != null ? <CpuDeepDetails host={host} system={system} timeline={timeline} /> : null}
         width="w-[440px]"
         label={`${host} CPU ${cpu == null ? '' : `${Math.round(cpu)}%`}`}
         className={meterBox}
@@ -115,7 +114,7 @@ function SystemStrip({ system, host, interactive, timeline }) {
       </Opens>
       <Opens
         details={
-          interactive && ramKnown ? (
+          ramKnown ? (
             <RamDetails host={host} system={system} level={ram} compact>
               <SystemHistory timeline={timeline} part="ram" system={system} />
               <UsersBreakdown system={system} part="ram" />
@@ -221,7 +220,7 @@ function Reading({ text, level, title }) {
 // the viewer's; while someone else runs on it, its mark and holder turn amber,
 // with an amber edge when that someone is the viewer. Above OVERHEAT_C the row
 // turns red with a red edge, its temperature a pulsing red badge.
-function GpuRow({ gpu, host, interactive, now, reserving, timeline }) {
+function GpuRow({ gpu, host, now, reserving, timeline }) {
   const reservation = reserving ? findReservation(reserving.reservations, host, gpu.index, now) : null;
   const clash = clashingUsers(gpu, reservation);
   const meClashing = Boolean(reserving) && clash.includes(reserving.me);
@@ -235,22 +234,20 @@ function GpuRow({ gpu, host, interactive, now, reserving, timeline }) {
       : undefined;
   // Hover, open and overheat shading, across the whole row: with the
   // reservation column beside it, on the line holding both.
-  const shading = `${interactive ? 'hover:bg-black/[0.02] data-[state=open]:bg-black/[0.04] has-[[data-state=open]]:bg-black/[0.04]' : ''} ${
+  const shading = `hover:bg-black/[0.02] data-[state=open]:bg-black/[0.04] has-[[data-state=open]]:bg-black/[0.04] ${
     overheated ? 'bg-[#B33A3A]/[0.08] shadow-[inset_3px_0_0_#B33A3A]' : ''
   }`;
   const row = (
     <Opens
       details={
-        interactive ? (
-          <GpuDeepDetails
-            gpu={gpu}
-            host={host}
-            timeline={timeline}
-            reservation={reservation}
-            me={reserving?.me}
-            now={now}
-          />
-        ) : null
+        <GpuDeepDetails
+          gpu={gpu}
+          host={host}
+          timeline={timeline}
+          reservation={reservation}
+          me={reserving?.me}
+          now={now}
+        />
       }
       width="w-[600px]"
       label={`${host} GPU ${gpu.index}, ${Math.round(gpu.utilization)}% compute`}
@@ -406,8 +403,6 @@ export default function HostCard({ host, now, reserving = null, token }) {
     ]),
   );
   const busy = host.gpus.filter((gpu) => gpu.busy).length;
-  // Detail boxes need room beside the card, so phones go without them.
-  const interactive = !useIsMobile();
   // A server that stopped reporting keeps its last readings, dimmed and labelled.
   const outdated = host.data_sampled_at != null && !hasCurrentData(host, now);
   // Not reporting: the GPUs fade back behind a note saying so.
@@ -436,7 +431,7 @@ export default function HostCard({ host, now, reserving = null, token }) {
       <div>
         {host.system && (
           <div className={dim}>
-            <SystemStrip system={host.system} host={host.name} interactive={interactive} timeline={timeline} />
+            <SystemStrip system={host.system} host={host.name} timeline={timeline} />
           </div>
         )}
         {host.gpus.length ? (
@@ -459,7 +454,6 @@ export default function HostCard({ host, now, reserving = null, token }) {
                     key={gpu.index}
                     gpu={gpu}
                     host={host.name}
-                    interactive={interactive}
                     now={now}
                     reserving={reserving}
                     timeline={timelines[gpu.index]}

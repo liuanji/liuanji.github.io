@@ -219,7 +219,10 @@ export function ScrollList({ count, visible = 5, rowRem, className = '', childre
         setAtEnd(list.scrollTop + list.clientHeight >= list.scrollHeight - 2);
       }}
       className={`-mr-2 overflow-y-auto overscroll-contain pb-1 pr-2 [scrollbar-width:thin] ${
-        scrolls && !atEnd ? '[mask-image:linear-gradient(to_bottom,black_75%,transparent)]' : ''
+        scrolls && !atEnd
+          ? // (A layer of its own on phones: in a box that scrolls too, Chrome paints a faded list black.)
+            '[mask-image:linear-gradient(to_bottom,black_75%,transparent)] max-sm:will-change-transform'
+          : ''
       } ${className}`}
       style={scrolls ? { maxHeight: `${(visible + 0.3) * rowRem}rem` } : undefined}
     >

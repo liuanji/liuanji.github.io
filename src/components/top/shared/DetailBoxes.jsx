@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { useIsMobile } from '@/hooks/use-mobile';
 import { StatTile } from './controls';
 import { useGrowingShare } from '../hooks/useGrowingShare';
+import { usePhone } from '../hooks/usePhone';
 import { LEVEL_SERIES, POWER_ICON_RANGE, READING_STYLES, SERIES, TEMPERATURE_ICON_RANGE } from './config';
 import { formatCpuModel, formatMemory, formatMemoryOf, gpuModels, userColor } from './format';
 import { busyGpuPhrase, freeGpuPhrase, idleGpuPhrase, pressurePhrase, reservedIdlePhrase } from './easterEggs';
 import { HeldIdleNote, formatDuration } from '../servers/Insights';
 import { ReservationMark, clashingUsers, formatLeft } from '../alerts/Reservations';
 
-// The detail boxes a GPU, CPU or RAM reading opens on wider screens, in both the
-// compact and the full view, and the small hardware glyphs they and the compact
+// The detail boxes a GPU, CPU or RAM reading opens, in both the compact and the
+// full view, and the small hardware glyphs they and the compact
 // view draw.
 
 // How far a reading is into its icon range: null below it, 0 at the start, 1 at
@@ -82,28 +82,152 @@ export function powerBar(share) {
   return readingBar(POWER_COLOR, heat(share, POWER_ICON_RANGE));
 }
 
-// The box a GPU tile opens on wider screens: a large ring on the left, the
-// readings and its users on the right. A reserved GPU says who holds it and for
-// how long under its status, and while nobody runs on it, the line at the
-// bottom talks about the reservation instead of inviting jobs.
+// The box a GPU tile opens: a large picture on the left, the readings and its
+// users on the right; on phones a small picture before the name, and everything
+// else below at full width. A reserved GPU says who holds it and for how long by
+// its status, and while nobody runs on it, the line at the bottom talks about
+// the reservation instead of inviting jobs.
 export function GpuDetails({ gpu, host, reservation = null, me = null, now = 0 }) {
+  const phone = usePhone();
   const mine = reservation?.user === me;
   const power = gpu.power_limit_w && gpu.power_w != null ? gpu.power_w / gpu.power_limit_w : null;
+  const memory = gpu.memory_total_mb ? gpu.memory_used_mb / gpu.memory_total_mb : 0;
+  const holder = mine ? 'you' : reservation?.user;
+  const left = reservation && `${formatLeft(reservation.ends_at - now)} left`;
+  const picture = (width) => <GpuGlyph compute={gpu.utilization / 100} memory={memory} power={power} width={width} />;
+  const status = (
+    <>
+      <span
+        className={`mr-1.5 inline-block h-1.5 w-1.5 -translate-y-px rounded-full align-middle ${
+          gpu.busy ? 'bg-synapse' : 'ring-1 ring-inset ring-data-grey/50'
+        }`}
+        aria-hidden="true"
+      />
+      {gpu.busy ? busyGpuPhrase(host, gpu.index, gpu.utilization) : freeGpuPhrase(host, gpu.index)}
+    </>
+  );
+  const mark = reservation && (
+    <ReservationMark
+      mine={mine}
+      clash={clashingUsers(gpu, reservation).length > 0}
+      className="h-3 w-3 flex-shrink-0"
+    />
+  );
+  const heading = (
+    <>
+      <h4 className="font-tight text-base font-semibold leading-tight text-inkwell">
+        {host} <span className="text-data-grey/60">·</span> GPU {gpu.index}
+      </h4>
+      <p className="mt-0.5 truncate font-mono text-[11px] text-data-grey">{gpuModels([gpu])}</p>
+    </>
+  );
+  const readings = (
+    <>
+      <Metric
+        label="Compute"
+        value={`${Math.round(gpu.utilization)}%`}
+        share={gpu.utilization / 100}
+        series={RING_SERIES.compute}
+      />
+      <Metric
+        label="Memory"
+        value={formatMemoryOf(gpu.memory_used_mb, gpu.memory_total_mb)}
+        share={memory}
+        series={RING_SERIES.memory}
+      />
+      <Metric
+        label="Temperature"
+        value={gpu.temperature_c == null ? '—' : `${Math.round(gpu.temperature_c)}°C`}
+        share={(gpu.temperature_c ?? 0) / 100}
+        series={temperatureBar(gpu.temperature_c)}
+      />
+      <Metric
+        label="Power"
+        value={
+          gpu.power_w == null
+            ? '—'
+            : gpu.power_limit_w
+              ? `${Math.round(gpu.power_w)} / ${Math.round(gpu.power_limit_w)} W`
+              : `${Math.round(gpu.power_w)} W`
+        }
+        share={power ?? 0}
+        series={powerBar(power)}
+      />
+    </>
+  );
+  const people = (
+    <>
+      <div className="mt-4 flex flex-wrap items-center gap-1.5 border-t border-border-light pt-3">
+        {gpu.users.length ? (
+          gpu.users.map((user) => (
+            <span
+              key={user.username}
+              className="inline-flex items-center gap-1.5 rounded-md bg-[#F6F7F9] px-2 py-0.5 font-mono text-xs text-inkwell"
+            >
+              <span
+                className="h-2 w-2 rounded-full"
+                style={{ backgroundColor: userColor(user.username) }}
+                aria-hidden="true"
+              />
+              {user.username}
+              <span className="text-data-grey">{formatMemory(user.used_memory_mb)}</span>
+              {user.running_seconds != null && (
+                <span className="text-data-grey/70">· {formatDuration(user.running_seconds)}</span>
+              )}
+            </span>
+          ))
+        ) : (
+          <span className="font-mono text-xs text-data-grey">
+            {gpu.busy
+              ? 'In use; its owner was not reported'
+              : reservation
+                ? reservedIdlePhrase(host, gpu.index, reservation.user, mine)
+                : idleGpuPhrase(host, gpu.index)}
+          </span>
+        )}
+        <HeldIdleNote gpu={gpu} />
+      </div>
+      {gpu.problems?.length > 0 && (
+        <p className="mt-2 font-mono text-[11px]" style={{ color: READING_STYLES.hot.color }}>
+          Health: {gpu.problems.join('; ')}
+        </p>
+      )}
+    </>
+  );
+  if (phone) {
+    return (
+      <div>
+        <div className="flex items-center gap-3">
+          {picture(84)}
+          <div className="min-w-0 flex-1">{heading}</div>
+        </div>
+        <div className="mt-3 flex flex-wrap justify-between gap-x-4 gap-y-1 font-mono text-[11px] leading-snug text-data-grey">
+          <span>{status}</span>
+          {reservation && (
+            <span className="flex min-w-0 items-center gap-1.5">
+              {mark}
+              <span className="truncate">{holder}</span>
+              <span className="whitespace-nowrap text-data-grey/70">· {left}</span>
+            </span>
+          )}
+        </div>
+        {/* Closer together on the narrowest phones, where the power only just fits. */}
+        <div className="mt-4 grid grid-cols-2 gap-x-3 gap-y-3.5 min-[360px]:gap-x-5">{readings}</div>
+        {people}
+      </div>
+    );
+  }
   return (
     <div className="flex gap-6">
       {/* A fixed width, wide enough for the status phrase on one line, so a long holder's
           name truncates instead of pushing the readings. */}
       <div className="flex w-[9.5rem] flex-shrink-0 flex-col items-center justify-center">
-        <GpuGlyph
-          compute={gpu.utilization / 100}
-          memory={gpu.memory_total_mb ? gpu.memory_used_mb / gpu.memory_total_mb : 0}
-          power={power}
-        />
+        {picture()}
         {/* The fan is compute and the chips are memory, so both get a figure in their colour. */}
         <span className="mt-2.5 flex items-center gap-3 font-tight text-base font-semibold leading-none tabular-nums text-inkwell">
           {[
             ['compute', RING_SERIES.compute.color, gpu.utilization / 100],
-            ['memory', RING_SERIES.memory.color, gpu.memory_total_mb ? gpu.memory_used_mb / gpu.memory_total_mb : 0],
+            ['memory', RING_SERIES.memory.color, memory],
           ].map(([name, color, share]) => (
             <span key={name} className="flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full" style={{ backgroundColor: color }} aria-hidden="true" />
@@ -113,104 +237,24 @@ export function GpuDetails({ gpu, host, reservation = null, me = null, now = 0 }
           ))}
         </span>
         {/* The dot leads the phrase; were one ever too long, it would wrap centred under the picture. */}
-        <span className="mt-2.5 max-w-full text-center font-mono text-[11px] leading-snug text-data-grey">
-          <span
-            className={`mr-1.5 inline-block h-1.5 w-1.5 -translate-y-px rounded-full align-middle ${
-              gpu.busy ? 'bg-synapse' : 'ring-1 ring-inset ring-data-grey/50'
-            }`}
-            aria-hidden="true"
-          />
-          {gpu.busy ? busyGpuPhrase(host, gpu.index, gpu.utilization) : freeGpuPhrase(host, gpu.index)}
-        </span>
+        <span className="mt-2.5 max-w-full text-center font-mono text-[11px] leading-snug text-data-grey">{status}</span>
         {reservation && (
           <span
             className="mt-1.5 flex max-w-full flex-col items-center font-mono text-[11px] text-data-grey"
-            title={`Reserved by ${mine ? 'you' : reservation.user}`}
+            title={`Reserved by ${holder}`}
           >
             <span className="flex max-w-full items-center gap-1.5">
-              <ReservationMark
-                mine={mine}
-                clash={clashingUsers(gpu, reservation).length > 0}
-                className="h-3 w-3 flex-shrink-0"
-              />
-              <span className="truncate">{mine ? 'you' : reservation.user}</span>
+              {mark}
+              <span className="truncate">{holder}</span>
             </span>
-            <span className="whitespace-nowrap text-data-grey/70">{formatLeft(reservation.ends_at - now)} left</span>
+            <span className="whitespace-nowrap text-data-grey/70">{left}</span>
           </span>
         )}
       </div>
       <div className="min-w-0 flex-1">
-        <h4 className="font-tight text-base font-semibold leading-tight text-inkwell">
-          {host} <span className="text-data-grey/60">·</span> GPU {gpu.index}
-        </h4>
-        <p className="mt-0.5 truncate font-mono text-[11px] text-data-grey">{gpuModels([gpu])}</p>
-        <div className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3.5">
-          <Metric
-            label="Compute"
-            value={`${Math.round(gpu.utilization)}%`}
-            share={gpu.utilization / 100}
-            series={RING_SERIES.compute}
-          />
-          <Metric
-            label="Memory"
-            value={formatMemoryOf(gpu.memory_used_mb, gpu.memory_total_mb)}
-            share={gpu.memory_total_mb ? gpu.memory_used_mb / gpu.memory_total_mb : 0}
-            series={RING_SERIES.memory}
-          />
-          <Metric
-            label="Temperature"
-            value={gpu.temperature_c == null ? '—' : `${Math.round(gpu.temperature_c)}°C`}
-            share={(gpu.temperature_c ?? 0) / 100}
-            series={temperatureBar(gpu.temperature_c)}
-          />
-          <Metric
-            label="Power"
-            value={
-              gpu.power_w == null
-                ? '—'
-                : gpu.power_limit_w
-                  ? `${Math.round(gpu.power_w)} / ${Math.round(gpu.power_limit_w)} W`
-                  : `${Math.round(gpu.power_w)} W`
-            }
-            share={power ?? 0}
-            series={powerBar(power)}
-          />
-        </div>
-        <div className="mt-4 flex flex-wrap items-center gap-1.5 border-t border-border-light pt-3">
-          {gpu.users.length ? (
-            gpu.users.map((user) => (
-              <span
-                key={user.username}
-                className="inline-flex items-center gap-1.5 rounded-md bg-[#F6F7F9] px-2 py-0.5 font-mono text-xs text-inkwell"
-              >
-                <span
-                  className="h-2 w-2 rounded-full"
-                  style={{ backgroundColor: userColor(user.username) }}
-                  aria-hidden="true"
-                />
-                {user.username}
-                <span className="text-data-grey">{formatMemory(user.used_memory_mb)}</span>
-                {user.running_seconds != null && (
-                  <span className="text-data-grey/70">· {formatDuration(user.running_seconds)}</span>
-                )}
-              </span>
-            ))
-          ) : (
-            <span className="font-mono text-xs text-data-grey">
-              {gpu.busy
-                ? 'In use; its owner was not reported'
-                : reservation
-                  ? reservedIdlePhrase(host, gpu.index, reservation.user, mine)
-                  : idleGpuPhrase(host, gpu.index)}
-            </span>
-          )}
-          <HeldIdleNote gpu={gpu} />
-        </div>
-        {gpu.problems?.length > 0 && (
-          <p className="mt-2 font-mono text-[11px]" style={{ color: READING_STYLES.hot.color }}>
-            Health: {gpu.problems.join('; ')}
-          </p>
-        )}
+        {heading}
+        <div className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3.5">{readings}</div>
+        {people}
       </div>
     </div>
   );
@@ -566,20 +610,27 @@ export function BoxFooter({ phrase, children = null }) {
 
 // A part's box: by default its large picture (and figure) in a column on the
 // left; with compact set, as in the expanded view, a small picture just before
-// the title and everything else at full width.
-function PartBox({ compact, large, small, title, subtitle, children }) {
+// the title and everything else at full width. Phones always get the latter,
+// with the figure the large picture would have had at the title's right.
+function PartBox({ compact, large, small, figure, title, subtitle, children }) {
+  const phone = usePhone();
   const heading = (
     <>
       <h4 className="font-tight text-base font-semibold leading-tight text-inkwell">{title}</h4>
       <p className="mt-0.5 truncate font-mono text-[11px] text-data-grey">{subtitle}</p>
     </>
   );
-  if (compact) {
+  if (compact || phone) {
     return (
       <div>
         <div className="flex items-center gap-3">
           {small}
           <div className="min-w-0 flex-1">{heading}</div>
+          {!compact && (
+            <span className="flex-shrink-0 font-tight text-lg font-semibold leading-none tabular-nums text-inkwell">
+              {figure}
+            </span>
+          )}
         </div>
         {children}
       </div>
@@ -616,6 +667,7 @@ export function CpuDetails({ host, system, trend = null, children = null, compac
         </div>
       }
       small={<ChipGlyph share={shown} pace={percent / 100} color={RING_SERIES.compute.color} size={44} animated />}
+      figure={`${Math.round(shown * 100)}%`}
       title={
         <>
           {host} <span className="text-data-grey/60">·</span> CPU
@@ -675,6 +727,9 @@ export function RamDetails({ host, system, level, trend = null, children = null,
         </div>
       }
       small={<StickGlyph share={shown} pace={used / total} color={inUse.color} width={60} animated />}
+      figure={
+        <span style={level ? { color: READING_STYLES[level].color } : undefined}>{Math.round(shown * 100)}%</span>
+      }
       title={
         <>
           {host} <span className="text-data-grey/60">·</span> RAM
@@ -700,12 +755,11 @@ export function RamDetails({ host, system, level, trend = null, children = null,
   );
 }
 
-// A StatTile that, on wider screens, opens details on a click or a long hover;
-// phones get the plain tile. action finishes the button's label, such as
+// A StatTile that opens details, when there are any, on a click or a long
+// hover. action finishes the button's label, such as
 // "Show its trend".
 export function BoxTile({ details, width = 'w-[460px]', action, ...tile }) {
-  const interactive = !useIsMobile();
-  if (!interactive || !details) return <StatTile {...tile} className="h-full" />;
+  if (!details) return <StatTile {...tile} className="h-full" />;
   return (
     <DetailsPopover content={details} width={width}>
       <button

@@ -144,8 +144,8 @@ function BreakdownDetails({ metricKey, hosts, now, summary, share }) {
   );
 }
 
-// The four "right now" tiles. On wider screens each opens its metric broken down
-// by server, or by GPU when one server is shown.
+// The four "right now" tiles. Each opens its metric broken down by server, or by
+// GPU when one server is shown.
 export default function LiveTiles({ hosts, allHosts, now }) {
   const summary = summarize(hosts, now);
   const idle = summary.gpusTotal - summary.gpusBusy;

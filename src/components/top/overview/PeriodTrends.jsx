@@ -129,7 +129,7 @@ function TrendDetails({ metric, rows, history, range, scope, average, share }) {
           <p className="pt-14 text-center text-xs text-data-grey">Not enough data for this period yet.</p>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={drawn} margin={{ top: 6, right: 10, bottom: 0, left: 0 }}>
+            <LineChart data={drawn} margin={{ top: 6, right: 18, bottom: 0, left: 0 }}>
               <CartesianGrid vertical={false} stroke="#EEF2F6" />
               <XAxis
                 dataKey="time"
@@ -182,8 +182,8 @@ function TrendDetails({ metric, rows, history, range, scope, average, share }) {
   );
 }
 
-// A period tile; on wider screens it opens the metric's trend box on a click or
-// a long hover, like the other readings.
+// A period tile, which opens the metric's trend box on a click or a long hover,
+// like the other readings.
 // share (0-1) drives the tile's icon: how full, busy or hot the average is.
 export function TrendTile({ metric: key, history, range, scope, label, value, share, total = null, caption = null }) {
   const metric = TREND_METRICS[key];

@@ -1,7 +1,6 @@
 import { useId, useState } from 'react';
 import { Area, AreaChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { HardDrive, TrendingUp } from 'lucide-react';
-import { useIsMobile } from '@/hooks/use-mobile';
 import { DISK_LEVELS, LEVEL_SERIES, READING_STYLES, SERIES, SMALL_USER_BYTES } from '../shared/config';
 import { Banner, BannerLink, ScrollList, Segmented } from '../shared/controls';
 import { BoxFooter, DetailsPopover, GLYPH, Metric, QUIET } from '../shared/DetailBoxes';
@@ -297,7 +296,7 @@ function DiskOverTime({ series, range, color }) {
   );
 }
 
-// The box a disk opens on wider screens: the drive and how full it is on the
+// The box a disk opens: the drive and how full it is on the
 // left; on the right its size, used space, and its users with what
 // they hold, in the bar's shades, those under SMALL_USER_BYTES summed as
 // others. Once the disk is full enough for cleanup reminders, it states the
@@ -463,10 +462,10 @@ function DiskDetails({ host, disk, segments, color, level, checkedAgo, countedAg
   );
 }
 
-// One disk. Hovering or tapping the bar picks a segment, whose user and counted
-// size replace the line below it; the others fade. On wider screens the row is
-// a button that opens the disk's box, like a GPU tile.
-function DiskRow({ host, disk, interactive, checkedAgo, countedAgo, range }) {
+// One disk. Hovering the bar, or sliding a finger along it, picks a segment,
+// whose user and counted size replace the line below it; the others fade. The
+// row is a button that opens the disk's box, like a GPU tile.
+function DiskRow({ host, disk, checkedAgo, countedAgo, range }) {
   const [active, setActive] = useState(null);
   const percent = Math.round(diskShare(disk) * 100);
   const level = diskLevel(disk);
@@ -500,7 +499,7 @@ function DiskRow({ host, disk, interactive, checkedAgo, countedAgo, range }) {
         <div
           onPointerMove={pick}
           onPointerDown={pick}
-          onPointerLeave={(event) => event.pointerType === 'mouse' && setActive(null)}
+          onPointerLeave={() => setActive(null)}
           className="-my-1.5 touch-pan-y select-none py-1.5"
           aria-hidden="true"
         >
@@ -544,13 +543,6 @@ function DiskRow({ host, disk, interactive, checkedAgo, countedAgo, range }) {
   );
   const label = `${disk.mount}: ${percent}% in use, ${formatBytes(disk.used_bytes)} used, ${formatBytes(disk.available_bytes)} free`;
 
-  if (!interactive) {
-    return (
-      <li className="min-w-0" aria-label={label}>
-        {content}
-      </li>
-    );
-  }
   return (
     <li className="min-w-0">
       <DetailsPopover
@@ -583,8 +575,6 @@ function DiskRow({ host, disk, interactive, checkedAgo, countedAgo, range }) {
 // One server's disks. With several servers the cards sit side by side on wide
 // screens and their disks stack; otherwise the disks share a row.
 export default function DiskCard({ host, now, stacked, range }) {
-  // The details box needs room beside the card, so phones keep the plain rows.
-  const interactive = !useIsMobile();
   const checkedAgo = host.checked_at ? formatAgo(now - host.checked_at) : null;
   const countedAgo = host.usage_checked_at ? formatAgo(now - host.usage_checked_at) : null;
   return (
@@ -600,7 +590,6 @@ export default function DiskCard({ host, now, stacked, range }) {
               key={disk.mount}
               host={host.name}
               disk={disk}
-              interactive={interactive}
               checkedAgo={checkedAgo}
               countedAgo={countedAgo}
               range={range}

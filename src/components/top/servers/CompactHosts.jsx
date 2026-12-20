@@ -1,6 +1,5 @@
 import { useEffect, useId, useState } from 'react';
 import { ThermometerSun } from 'lucide-react';
-import { useIsMobile } from '@/hooks/use-mobile';
 import { GpuOverview, RackGlyph, SystemTrend } from './GpuOverview';
 import { HostStatus } from './HostPacking';
 import {
@@ -206,8 +205,8 @@ function TileBolt({ amount, charge }) {
 // Each GPU sits on a faint grey panel, or a soft red one when hot: temperature
 // is worth a closer look, while high power is normal under load and only shows
 // its icon. On phones the tiles go two abreast, each with its ring on the left
-// and its readings beside it. On wider screens the tile is a button that opens
-// the GPU's details. With reservations on, the top-left corner (on phones the
+// and its readings beside it. The tile is a button that opens the GPU's
+// details. With reservations on, the top-left corner (on phones the
 // top-right, clear of the ring) reserves the GPU or shows its holder's mark,
 // which tells who and for how long. The viewer's own reservations get a
 // lavender bookmark and tint; others' a grey lock and a dashed grey edge. On a
@@ -215,7 +214,7 @@ function TileBolt({ amount, charge }) {
 // and the tile is outlined in amber when the runner is the viewer. Above
 // OVERHEAT_C the tile turns red with a pulsing halo, a red thermometer in its
 // corner and its temperature in red, whatever else is going on.
-function GpuRing({ gpu, host, interactive, now, reserving }) {
+function GpuRing({ gpu, host, now, reserving }) {
   const overheated = isOverheated(gpu);
   const hot = overheated || temperatureLevel(gpu.temperature_c) === 'hot';
   const temperature = heat(gpu.temperature_c, TEMPERATURE_ICON_RANGE);
@@ -233,7 +232,6 @@ function GpuRing({ gpu, host, interactive, now, reserving }) {
   // Reserved, and nobody on it yet.
   const waiting = Boolean(reservation) && !gpu.users.length;
   const label = describe(gpu, host, reservation);
-  const Tile = interactive ? 'button' : 'div';
   // The bakery cat may visit a running GPU's tile (data-cat-gpu, busy, and how
   // hot), marked on whatever holds the tile and its reserve button, so that
   // both move together when it sets the tile wobbling.
@@ -243,12 +241,11 @@ function GpuRing({ gpu, host, interactive, now, reserving }) {
     'data-heat': gpu.temperature_c ?? undefined,
   };
   const tile = (
-    <Tile
+    <button
+      type="button"
+      aria-label={`${label}. Show details.`}
       {...(reserving ? {} : catMarks)}
-      {...(interactive
-        ? { type: 'button', 'aria-label': `${label}. Show details.` }
-        : { role: 'img', 'aria-label': label, title: label })}
-      className={`relative flex h-full w-full min-w-0 items-center gap-2 rounded-2xl py-2 pl-2 pr-1.5 transition-colors sm:flex-col sm:gap-0 sm:px-1.5 sm:pb-2.5 sm:pt-3 ${
+      className={`relative flex h-full w-full min-w-0 cursor-pointer items-center gap-2 rounded-2xl py-2 pl-2 pr-1.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inkwell/20 sm:text-center sm:flex-col sm:gap-0 sm:px-1.5 sm:pb-2.5 sm:pt-3 ${
         hot
           ? 'bg-[#B33A3A]/[0.07]'
           : mine
@@ -262,10 +259,6 @@ function GpuRing({ gpu, host, interactive, now, reserving }) {
             : ''
       } ${overheated ? 'bg-[#B33A3A]/[0.12] motion-safe:animate-alarm ring-2 ring-inset ring-[#B33A3A]' : ''} ${
         gpu.busy || reservation ? '' : 'opacity-55'
-      } ${
-        interactive
-          ? 'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inkwell/20'
-          : ''
       }`}
     >
       {overheated ? (
@@ -324,17 +317,15 @@ function GpuRing({ gpu, host, interactive, now, reserving }) {
       <div className="mt-1 hidden w-full justify-center font-mono text-[11px] sm:flex">
         <UserLabel gpu={gpu} reservation={reservation} me={reserving?.me} clash={clash.length > 0} />
       </div>
-    </Tile>
+    </button>
   );
-  const withDetails = interactive ? (
+  const withDetails = (
     <DetailsPopover
       content={<GpuDetails gpu={gpu} host={host} reservation={reservation} me={reserving?.me} now={now} />}
       width="w-[500px]"
     >
       {tile}
     </DetailsPopover>
-  ) : (
-    tile
   );
   if (!reserving) return withDetails;
   // A sibling over the tile's corner, since a button cannot hold another.
@@ -358,8 +349,8 @@ function GpuRing({ gpu, host, interactive, now, reserving }) {
 
 // A CPU or RAM reading for a server's header: a small picture of the part, lit
 // in the rings' soft colours, and its percentage. A warm or hot level takes
-// over the picture and the value, as in the full view. On wider screens it is
-// a button that opens the part's box, like a GPU tile.
+// over the picture and the value, as in the full view. It is a button that
+// opens the part's box, like a GPU tile.
 // count, when given, shows the reading as how many of count (as the GPUs in
 // use) instead of a percentage. Every meter is as tall as the others and has
 // the same room round its label, picture and reading, so the gaps between the
@@ -417,7 +408,7 @@ function HeaderMeter({ label, Glyph, share, title, series, level = null, details
   );
 }
 
-function SystemMeters({ system, host, gpus, interactive, token }) {
+function SystemMeters({ system, host, gpus, token }) {
   const busy = gpus.filter((gpu) => gpu.busy).length;
   const ramKnown = system.memory_used_mb != null && system.memory_total_mb;
   const ram = ramKnown ? ramLevel(system.memory_used_mb, system.memory_total_mb) : null;
@@ -431,13 +422,11 @@ function SystemMeters({ system, host, gpus, interactive, token }) {
           title={`CPU ${Math.round(system.cpu_percent)}%${system.cpu_count ? ` of ${system.cpu_count} threads` : ''}`}
           series={RING_SERIES.compute}
           details={
-            interactive ? (
-              <CpuDetails
-                host={host}
-                system={system}
-                trend={<SystemTrend host={host} part="cpu" color={RING_SERIES.compute.color} token={token} />}
-              />
-            ) : null
+            <CpuDetails
+              host={host}
+              system={system}
+              trend={<SystemTrend host={host} part="cpu" color={RING_SERIES.compute.color} token={token} />}
+            />
           }
         />
       )}
@@ -450,22 +439,20 @@ function SystemMeters({ system, host, gpus, interactive, token }) {
           series={RING_SERIES.memory}
           level={ram}
           details={
-            interactive ? (
-              <RamDetails
-                host={host}
-                system={system}
-                level={ram}
-                trend={
-                  <SystemTrend
-                    host={host}
-                    part="ram"
-                    total={system.memory_total_mb}
-                    color={RING_SERIES.memory.color}
-                    token={token}
-                  />
-                }
-              />
-            ) : null
+            <RamDetails
+              host={host}
+              system={system}
+              level={ram}
+              trend={
+                <SystemTrend
+                  host={host}
+                  part="ram"
+                  total={system.memory_total_mb}
+                  color={RING_SERIES.memory.color}
+                  token={token}
+                />
+              }
+            />
           }
         />
       )}
@@ -479,7 +466,7 @@ function SystemMeters({ system, host, gpus, interactive, token }) {
             count={gpus.length}
             title={`GPUs ${busy} of ${gpus.length} in use`}
             series={RING_SERIES.compute}
-            details={interactive ? <GpuOverview host={{ name: host, gpus }} token={token} /> : null}
+            details={<GpuOverview host={{ name: host, gpus }} token={token} />}
           />
         </span>
       )}
@@ -487,7 +474,7 @@ function SystemMeters({ system, host, gpus, interactive, token }) {
   );
 }
 
-function CompactHost({ host, now, interactive, onOpen, reserving, token }) {
+function CompactHost({ host, now, onOpen, reserving, token }) {
   const busy = host.gpus.filter((gpu) => gpu.busy).length;
   const compute = host.gpus.length
     ? host.gpus.reduce((total, gpu) => total + gpu.utilization, 0) / host.gpus.length
@@ -511,13 +498,7 @@ function CompactHost({ host, now, interactive, onOpen, reserving, token }) {
         <span className="order-4 flex w-full flex-wrap items-center gap-x-5 gap-y-2 font-mono text-xs text-data-grey sm:order-3 sm:ml-auto sm:w-auto">
           {host.system && (
             <span className={outdated ? 'opacity-50' : undefined}>
-              <SystemMeters
-                system={host.system}
-                host={host.name}
-                gpus={host.gpus}
-                interactive={interactive}
-                token={token}
-              />
+              <SystemMeters system={host.system} host={host.name} gpus={host.gpus} token={token} />
             </span>
           )}
         </span>
@@ -533,14 +514,7 @@ function CompactHost({ host, now, interactive, onOpen, reserving, token }) {
             className={`grid grid-cols-2 gap-1.5 transition-opacity sm:grid-cols-4 sm:gap-2 lg:grid-cols-8 ${down ? 'opacity-25 grayscale' : ''}`}
           >
             {host.gpus.map((gpu) => (
-              <GpuRing
-                key={gpu.index}
-                gpu={gpu}
-                host={host.name}
-                interactive={interactive}
-                now={now}
-                reserving={reserving}
-              />
+              <GpuRing key={gpu.index} gpu={gpu} host={host.name} now={now} reserving={reserving} />
             ))}
           </div>
           {down && <DownNotice host={host} now={now} />}
@@ -695,8 +669,6 @@ function LegendItem({ children }) {
 // onOpen(name) switches the page to that server's own panel. reserving, when
 // the Worker supports reservations, is { reservations, me, held, reserve, release }.
 export default function CompactHosts({ hosts, now, onOpen, reserving = null, token = null }) {
-  // The details box needs room beside the tiles, so phones keep plain tiles.
-  const interactive = !useIsMobile();
   return (
     <div>
       <div className="space-y-4">
@@ -705,7 +677,6 @@ export default function CompactHosts({ hosts, now, onOpen, reserving = null, tok
             key={host.name}
             host={host}
             now={now}
-            interactive={interactive}
             onOpen={onOpen}
             reserving={reserving}
             token={token}

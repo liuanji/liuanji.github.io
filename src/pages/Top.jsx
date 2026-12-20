@@ -116,7 +116,7 @@ function Freshness({ overview, now }) {
   );
 }
 
-// Each tile shows its average over the period and, on wider screens, opens the
+// Each tile shows its average over the period and opens the
 // metric's trend from the trend chart's history.
 // powerLimit (W) is the shown GPUs' combined power limit, which the power icon
 // measures the average draw against.

@@ -23,6 +23,7 @@ import {
   userColor,
 } from '../shared/format';
 import { ScrollList } from '../shared/controls';
+import { useBoxWidth } from '../hooks/usePhone';
 import { formatDuration, isHeldIdle } from './Insights';
 import { ReservationMark, clashingUsers, formatLeft } from '../alerts/Reservations';
 
@@ -69,8 +70,9 @@ function ChartTooltip({ active = false, payload = [], label = 0, lines }) {
 // with faint gridlines at half and full scale and a few times along the
 // bottom. Each line belongs to the left or right axis, and each axis used is
 // labelled at its bottom, middle and top with its own range and unit (say °C on the
-// left and % of the power limit on the right). Drawn at a fixed width, as a
-// responsive chart would measure the box mid-animation.
+// left and % of the power limit on the right). Drawn at a known width (on
+// phones, what the screen leaves the box), as a responsive chart would measure
+// the box mid-animation.
 const CHART_WIDTH = 556;
 // The CPU and RAM boxes' full text width: 440 px less padding and border.
 const CHART_WIDTH_SMALL = 396;
@@ -87,6 +89,7 @@ function MiniChart({
   axes = { left: PERCENT_AXIS },
   aside = null,
 }) {
+  const drawnWidth = useBoxWidth(width);
   // Times at the inner quarters only, so none is cut off at an edge.
   const ticks = [1, 2, 3].map((step) => start + ((end - start) * step) / 4);
   // Hovering a key entry brings its line forward and fades the others.
@@ -96,7 +99,7 @@ function MiniChart({
     : lines;
   return (
     <div>
-      <div className="mb-1 flex items-center justify-between gap-3 font-mono text-[11px] text-data-grey">
+      <div className="mb-1 flex flex-wrap items-center justify-between gap-x-3 font-mono text-[11px] text-data-grey">
         <span>{title}</span>
         {/* A key only when there is more than one line to tell apart. */}
         <span className="flex items-center gap-3">
@@ -118,7 +121,7 @@ function MiniChart({
             ))}
         </span>
       </div>
-      <LineChart width={width} height={100} data={points} margin={{ top: 6, right: 2, bottom: 0, left: 2 }}>
+      <LineChart width={drawnWidth} height={100} data={points} margin={{ top: 6, right: 2, bottom: 0, left: 2 }}>
         <CartesianGrid vertical={false} stroke="#E2E8F0" strokeDasharray="3 3" yAxisId="left" />
         <XAxis
           dataKey="timestamp"
@@ -193,8 +196,9 @@ export function GpuDeepDetails({ gpu, host, timeline, reservation = null, me = n
   const memoryShare = gpu.memory_total_mb ? gpu.memory_used_mb / gpu.memory_total_mb : 0;
   return (
     <div>
-      {/* The card's small picture before its name, the status on the right. */}
-      <div className="flex items-center gap-3">
+      {/* The card's small picture before its name, the status on the right, or
+          on phones on a line below. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5 sm:flex-nowrap">
         <GpuGlyph
           compute={gpu.utilization / 100}
           memory={memoryShare}
@@ -208,7 +212,7 @@ export function GpuDeepDetails({ gpu, host, timeline, reservation = null, me = n
           <p className="mt-0.5 truncate font-mono text-[11px] text-data-grey">{gpuModels([gpu])}</p>
         </div>
         <span
-          className="flex flex-shrink-0 items-center gap-1.5 self-start pt-0.5 font-mono text-[11px]"
+          className="flex w-full flex-shrink-0 items-center gap-1.5 self-start font-mono text-[11px] sm:w-auto sm:pt-0.5"
           style={isHeldIdle(gpu) ? { color: RESERVATION_CLASH.color } : undefined}
         >
           <span
@@ -219,7 +223,7 @@ export function GpuDeepDetails({ gpu, host, timeline, reservation = null, me = n
         </span>
       </div>
       <div>
-        <div className="mt-4 grid grid-cols-4 gap-x-5">
+        <div className="mt-4 grid grid-cols-2 gap-x-5 gap-y-3.5 sm:grid-cols-4">
           <Metric
             label="Compute"
             value={`${Math.round(gpu.utilization)}%`}
@@ -483,7 +487,7 @@ export function CpuDeepDetails({ host, system, timeline }) {
       </div>
       {/* Load in the CPU blue, threads in a paler shade of it, and I/O wait, time
           spent waiting on the disks, in the disk hue. */}
-      <div className="mt-4 grid grid-cols-3 gap-x-5">
+      <div className="mt-4 grid grid-cols-2 gap-x-5 gap-y-3.5 sm:grid-cols-3">
         <Metric label="Load" value={`${percent}%`} share={percent / 100} series={RING_SERIES.compute} />
         <div title="Share of CPU time spent waiting on the disks; high when jobs are stuck loading data">
           <Metric
@@ -494,6 +498,7 @@ export function CpuDeepDetails({ host, system, timeline }) {
           />
         </div>
         <div
+          className="col-span-2 sm:col-span-1"
           title={
             load
               ? `About this many threads busy, from the load average ${load.map((value) => value.toFixed(1)).join(' · ')} (1, 5, 15 min)`
