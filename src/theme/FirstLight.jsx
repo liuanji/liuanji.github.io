@@ -2,6 +2,9 @@
 import far from './hills-far.svg?no-inline';
 import near from './hills-near.svg?no-inline';
 
+// A wing, drawn from the shoulder; the other one is its mirror image.
+const WING = 'M0 0Q3.8 -4.8 7.4 -1.6';
+
 // Where each bird of the flock flies, and its size.
 const FLOCK = [
   [0, 0, 1],
@@ -26,7 +29,11 @@ export default function FirstLight() {
       <svg className="first-light-flock" viewBox="-50 -10 130 44">
         {FLOCK.map(([x, y, size], i) => (
           <g key={x} transform={`translate(${x} ${y}) scale(${size})`}>
-            <path d="M-7.4 -1.6Q-3.8 -4.8 0 0Q3.8 -4.8 7.4 -1.6" style={{ animationDelay: `${-0.37 * i}s` }} />
+            {[1, -1].map((side) => (
+              <g key={side} transform={`scale(${side} 1)`}>
+                <path d={WING} style={{ animationDelay: `${-0.37 * i}s` }} />
+              </g>
+            ))}
           </g>
         ))}
       </svg>

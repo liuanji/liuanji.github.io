@@ -101,15 +101,16 @@ html[data-theme='newyear'] main .text-blue-500 {
     transform: translate(calc(100vw + 160px), -50px);
   }
 }
+/* The wings turn at the shoulder: squashing the bird would thin its line away in mid-beat. */
 .first-light-flock path {
   animation: first-light-flap 1.15s ease-in-out infinite alternate;
 }
 @keyframes first-light-flap {
   from {
-    transform: scaleY(1.25);
+    transform: rotate(-16deg);
   }
   to {
-    transform: scaleY(-0.35);
+    transform: rotate(24deg);
   }
 }
 
