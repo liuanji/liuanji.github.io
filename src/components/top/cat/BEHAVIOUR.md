@@ -729,12 +729,14 @@ are new since you last looked; a click opens it.
 ## Her scrapbook
 
 The first time she does each of 183 things, she keeps a page for it, and a
-little open book rises off her. It is kept in this browser (`scrapbook.js`),
-and opens over the page from her card: each kind with how many of it she has
-done, then a card for each, drawn in her pose there (with what she had with
-her, and where she was), with the date. Pages kept since you last looked are
-marked new; the ones still to come show only her outline, faintly, and "???"
-for a name.
+little open book rises off her. It is kept in this browser (`scrapbook.js`)
+and by the Worker, so it follows its owner to any other browser
+(`useScrapbooks.js`); others see only how many pages someone has, on their
+baker card. It opens over the page from her card: each kind with how many of
+it she has done, then a card for each, drawn in her pose there (with what she
+had with her, and where she was), with the date. Pages kept since you last
+looked are marked new; the ones still to come show only her outline, faintly,
+and "???" for a name.
 
 What counts is what she does by herself (her doings, naps, dances, GPU card
 visits, calls at your notes, pop-up reactions, ways back into view, mishaps

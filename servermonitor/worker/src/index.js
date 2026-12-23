@@ -14,6 +14,13 @@
 //   DELETE /reservations/<host>/<gpu>
 //                       Authorization: Bearer <session>; releases your reservation
 //   Both reservation calls return {"reservations": [...]}, the current list.
+//   GET  /scrapbooks    Authorization: Bearer <session>
+//                       your scrapbook of the bakery cat, and how many moments
+//                       everyone has: {"mine": {"<moment>": <unix ms>, ...},
+//                       "counts": {"<name>": <number>, ...}}
+//   POST /scrapbooks    Authorization: Bearer <session>
+//                       body: {"moments": {"<moment>": <unix ms>, ...}}
+//                       adds moments to your scrapbook; returns the same
 //
 // A session is "<expiry>.<username>.<HMAC of both and LOGIN_PASSWORD>" keyed
 // with SESSION_SECRET, so changing the password signs everyone out without any
@@ -56,6 +63,34 @@ const RESERVE = `
   WHERE reservations.ends_at <= excluded.starts_at
 `;
 const RELEASE = "DELETE FROM reservations WHERE host = ?1 AND gpu = ?2 AND user = ?3";
+// A scrapbook holds one entry for each thing the cat can do (183 of them in
+// src/components/top/cat/scrapbook.js), with room for more to come.
+const MAX_MOMENTS = 400;
+const MAX_SCRAPBOOK_CHARS = 30_000;
+const MOMENT_PATTERN = /^[a-z0-9-]{1,24}:[a-z0-9-]{1,32}$/;
+// Everyone's count, but only the caller's own moments: when somebody else was
+// playing with the cat is nobody's business.
+const SCRAPBOOKS = `
+  SELECT user, count, CASE WHEN user = ?1 THEN moments END AS moments
+  FROM scrapbooks ORDER BY user
+`;
+// Adds moments to a scrapbook, keeping the earlier time of any it already has.
+// It is one statement, so two browsers sending at once cannot lose each other's
+// moments, and it writes nothing when there is nothing new. (Without the WHERE,
+// SQLite would take ON CONFLICT for part of a join.)
+const KEEP_MOMENTS = `
+  INSERT INTO scrapbooks (user, moments, count)
+  SELECT ?1, json_group_object(id, at), COUNT(*) FROM (
+    SELECT id, MIN(at) AS at FROM (
+      SELECT key AS id, value AS at FROM json_each(?2)
+      UNION ALL
+      SELECT kept.key, kept.value FROM scrapbooks, json_each(scrapbooks.moments) AS kept
+      WHERE scrapbooks.user = ?1
+    ) GROUP BY id ORDER BY id
+  ) WHERE true
+  ON CONFLICT (user) DO UPDATE SET moments = excluded.moments, count = excluded.count
+  WHERE excluded.moments <> scrapbooks.moments AND excluded.count <= ?3
+`;
 const UPSERT = `
   INSERT INTO files (name, body, updated_at) VALUES (?1, ?2, ?3)
   ON CONFLICT (name) DO UPDATE SET body = excluded.body, updated_at = excluded.updated_at
@@ -91,6 +126,18 @@ export default {
         }
         if (request.method === "DELETE") {
           return await release(url.pathname.slice("/reservations/".length), user, env, cors);
+        }
+      }
+      if (url.pathname === "/scrapbooks") {
+        const user = await sessionUser(bearer(request), env);
+        if (!user) {
+          return json({ error: "login required" }, 401, cors);
+        }
+        if (request.method === "GET") {
+          return scrapbooks(await env.DB.prepare(SCRAPBOOKS).bind(user).all(), cors);
+        }
+        if (request.method === "POST") {
+          return await keepMoments(request, user, env, cors);
         }
       }
       return json({ error: "not found" }, 404, cors);
@@ -271,6 +318,51 @@ async function release(path, user, env, cors) {
     env.DB.prepare(ACTIVE_RESERVATIONS),
   ]);
   return json({ reservations: listed.results }, 200, cors);
+}
+
+async function keepMoments(request, user, env, cors) {
+  // As for reservations: a runaway page cannot burn through D1 writes.
+  if (env.LOGIN_LIMITER && !(await env.LOGIN_LIMITER.limit({ key: `scrapbook:${user}` })).success) {
+    return json({ error: "too many attempts" }, 429, cors);
+  }
+  const text = await request.text();
+  if (text.length > MAX_SCRAPBOOK_CHARS) {
+    return json({ error: `body exceeds ${MAX_SCRAPBOOK_CHARS} characters` }, 413, cors);
+  }
+  let moments;
+  try {
+    ({ moments } = JSON.parse(text));
+  } catch {
+    return json({ error: "body must be a JSON object" }, 400, cors);
+  }
+  const entries = typeof moments === "object" && moments !== null ? Object.entries(moments) : [];
+  if (
+    entries.length === 0 ||
+    entries.length > MAX_MOMENTS ||
+    !entries.every(([id, at]) => MOMENT_PATTERN.test(id) && Number.isSafeInteger(at) && at > 0)
+  ) {
+    return json({ error: `moments must be 1 to ${MAX_MOMENTS} times by name` }, 400, cors);
+  }
+  // A browser whose clock runs ahead cannot keep a moment from the future.
+  const now = Date.now();
+  const kept = JSON.stringify(Object.fromEntries(entries.map(([id, at]) => [id, Math.min(at, now)])));
+  const [, listed] = await env.DB.batch([
+    env.DB.prepare(KEEP_MOMENTS).bind(user, kept, MAX_MOMENTS),
+    env.DB.prepare(SCRAPBOOKS).bind(user),
+  ]);
+  return scrapbooks(listed, cors);
+}
+
+function scrapbooks({ results }, cors) {
+  const mine = results.find((row) => row.moments !== null)?.moments;
+  return json(
+    {
+      mine: mine ? JSON.parse(mine) : {},
+      counts: Object.fromEntries(results.map((row) => [row.user, row.count])),
+    },
+    200,
+    cors,
+  );
 }
 
 async function sessionSignature(expiresAt, user, env) {

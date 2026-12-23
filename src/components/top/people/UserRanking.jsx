@@ -56,7 +56,8 @@ function cloudEstimate(hours, user, who) {
 
 // lifetime is the lab's all-time GPU time, shown as a milestone badge, and pace
 // its GPU hours a day over the range being viewed, for the badge's forecast; bakers
-// holds each user's baker card, opened from their name.
+// holds each user's baker card, opened from their name, and scrapbooks how many
+// moments of Mochi's each has.
 export default function UserRanking({
   users,
   range,
@@ -66,6 +67,7 @@ export default function UserRanking({
   lifetime = null,
   pace = null,
   bakers = null,
+  scrapbooks = null,
 }) {
   const maxHours = Math.max(0.001, ...users.map((user) => user.gpu_hours));
   const [focused, setFocused] = useState(null);
@@ -151,6 +153,7 @@ export default function UserRanking({
                       <BakerName
                         user={user}
                         profile={bakers?.[user.username]}
+                        moments={scrapbooks?.[user.username]}
                         rank={index + 1}
                         range={range}
                         rangeTitle={rangeTitle}

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 
 // Mochi's scrapbook: the first time she did each of the things below, kept in
-// this browser (like her spirits, joy.js). What she does of her own accord
-// counts, and how she takes what you give her or do with her; what you ask
-// for from the list on her card does not (RoamingCat.jsx, saw).
+// this browser and with the Worker, so that it follows its owner to any other
+// (useScrapbooks.js). What she does of her own accord counts, and how she takes
+// what you give her or do with her; what you ask for from the list on her card
+// does not (RoamingCat.jsx, saw).
 //
 // Each moment is drawn as a little scene: a pose (and face) at her feet's
 // spot, turned to face right (facing 1) or not, lifted off the ground (lift,
@@ -14,7 +15,7 @@ import { useEffect, useState } from 'react';
 // and something said (say: words, or 'heart').
 const KEY = 'gpu-status-cat-scrapbook';
 const VIEWED_KEY = 'gpu-status-cat-scrapbook-viewed';
-const EVENT = 'bakery-cat-scrapbook';
+export const SCRAPBOOK_EVENT = 'bakery-cat-scrapbook';
 
 const bed = (variant, lift) => ({
   pose: 'sleep',
@@ -731,11 +732,15 @@ export const SCRAPBOOK = [
 const KNOWN = new Set(SCRAPBOOK.flatMap((group) => group.moments.map((moment) => moment.id)));
 export const SCRAPBOOK_SIZE = KNOWN.size;
 
+// Whose scrapbook this is: people who share a browser each have their own.
+let owner = null;
+const own = (key) => (owner ? `${key}:${owner}` : key);
+
 // This page's copy, for when storage is blocked.
 let kept = null;
 export function readScrapbook() {
   try {
-    const saved = JSON.parse(window.localStorage.getItem(KEY) ?? 'null');
+    const saved = JSON.parse(window.localStorage.getItem(own(KEY)) ?? 'null');
     if (saved && typeof saved === 'object') return (kept = saved);
   } catch {
     // Blocked or garbled: this page's copy.
@@ -743,21 +748,66 @@ export function readScrapbook() {
   return kept ?? (kept = {});
 }
 
+function writeScrapbook(next) {
+  kept = next;
+  try {
+    window.localStorage.setItem(own(KEY), JSON.stringify(next));
+  } catch {
+    // Storage blocked: it lasts as long as the page.
+  }
+  window.dispatchEvent(new CustomEvent(SCRAPBOOK_EVENT));
+}
+
+// Those of the moments that a book lacks, or has only from later.
+const lacking = (book, moments) =>
+  Object.fromEntries(
+    Object.entries(moments).filter(([id, at]) => KNOWN.has(id) && Number.isInteger(at) && at > 0 && !(book[id] <= at)),
+  );
+
+// Opens the scrapbook of whoever is signed in. One from before scrapbooks had
+// owners goes to the first person to sign in here.
+export function openScrapbook(user) {
+  if (owner === user) return;
+  owner = user;
+  kept = null;
+  try {
+    const old = user && JSON.parse(window.localStorage.getItem(KEY) ?? 'null');
+    if (old) {
+      const book = readScrapbook();
+      const viewed = Math.max(readViewed(), Number(window.localStorage.getItem(VIEWED_KEY)) || 0);
+      window.localStorage.setItem(own(KEY), JSON.stringify({ ...book, ...lacking(book, old) }));
+      window.localStorage.setItem(own(VIEWED_KEY), String(viewed));
+      window.localStorage.removeItem(KEY);
+      window.localStorage.removeItem(VIEWED_KEY);
+    }
+  } catch {
+    // Storage blocked, or nothing legible to take over.
+  }
+  window.dispatchEvent(new CustomEvent(SCRAPBOOK_EVENT));
+}
+
 // Kept the first time (a moment of hers it knows); true if it was new.
 export function keepMoment(id) {
   if (!KNOWN.has(id)) return false;
   const book = readScrapbook();
   if (book[id]) return false;
-  const next = { ...book, [id]: Date.now() };
-  kept = next;
-  try {
-    window.localStorage.setItem(KEY, JSON.stringify(next));
-  } catch {
-    // Storage blocked: it lasts as long as the page.
-  }
-  window.dispatchEvent(new CustomEvent(EVENT, { detail: next }));
+  writeScrapbook({ ...book, [id]: Date.now() });
   return true;
 }
+
+// Adds what the Worker has kept from this person's other browsers.
+export function mergeMoments(saved) {
+  const book = readScrapbook();
+  const added = lacking(book, saved);
+  const times = Object.values(added);
+  if (!times.length) return;
+  // Never looked through here: what comes from elsewhere is not news.
+  if (!readViewed()) writeViewed(Math.max(...times));
+  writeScrapbook({ ...book, ...added });
+}
+
+// What the Worker (which has saved) is still to be sent.
+export const unsavedMoments = (saved) => lacking(saved, readScrapbook());
 
 // What to ask her for (as her card's list asks, RoamingCat's onDo) to have
 // her do a moment again; null for those that only come about of themselves
@@ -790,29 +840,32 @@ export function replayOf(id) {
 // When the scrapbook was last looked through: anything kept since is new.
 export function readViewed() {
   try {
-    return Number(window.localStorage.getItem(VIEWED_KEY)) || 0;
+    return Number(window.localStorage.getItem(own(VIEWED_KEY))) || 0;
   } catch {
     return 0;
   }
 }
-export function markViewed() {
+function writeViewed(at) {
   try {
-    window.localStorage.setItem(VIEWED_KEY, String(Date.now()));
+    window.localStorage.setItem(own(VIEWED_KEY), String(at));
   } catch {
     // Storage blocked.
   }
-  window.dispatchEvent(new CustomEvent(EVENT));
+}
+export function markViewed() {
+  writeViewed(Date.now());
+  window.dispatchEvent(new CustomEvent(SCRAPBOOK_EVENT));
 }
 
 export function useScrapbook() {
   const [book, setBook] = useState(() => ({ kept: readScrapbook(), viewed: readViewed() }));
   useEffect(() => {
     const update = () => setBook({ kept: { ...readScrapbook() }, viewed: readViewed() });
-    window.addEventListener(EVENT, update);
+    window.addEventListener(SCRAPBOOK_EVENT, update);
     // Kept in another tab.
     window.addEventListener('storage', update);
     return () => {
-      window.removeEventListener(EVENT, update);
+      window.removeEventListener(SCRAPBOOK_EVENT, update);
       window.removeEventListener('storage', update);
     };
   }, []);

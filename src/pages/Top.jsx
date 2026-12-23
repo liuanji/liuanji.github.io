@@ -63,6 +63,7 @@ import {
 import { OverheatBanner, myOverheated } from '../components/top/alerts/Overheat';
 import { ClashBanner, myClashes } from '../components/top/alerts/Reservations';
 import { useReservations } from '../components/top/hooks/useReservations';
+import { useScrapbooks } from '../components/top/hooks/useScrapbooks';
 import { useSession } from '../components/top/account/useSession';
 import { useNow, useStatusFile } from '../components/top/hooks/useStatusFile';
 import { gpuStatusUrl } from '../data/servers';
@@ -177,6 +178,7 @@ export default function Top() {
   const [params, setParams] = useSearchParams();
   const { token, user, signIn, signOut } = useSession();
   const { reserve, release } = useReservations(token, signOut);
+  const scrapbooks = useScrapbooks(token, user);
   const [compact, setCompact] = useStoredFlag('gpu-status-compact', true);
   // Whether the viewer's bakery cat is out roaming the page, remembered in this
   // browser. It stays home on phones and for viewers who prefer reduced motion.
@@ -573,6 +575,7 @@ export default function Top() {
                     lifetime={stats.data?.lifetime}
                     pace={pace}
                     bakers={stats.data?.bakers}
+                    scrapbooks={scrapbooks}
                   />
                 </div>
               </section>

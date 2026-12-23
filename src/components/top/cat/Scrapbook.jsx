@@ -333,7 +333,7 @@ export function ScrapbookDialog({ open, onOpenChange, name, roaming = false }) {
                   {name}’s scrapbook
                 </Dialog.Title>
                 <Dialog.Description className="mt-1 max-w-prose text-sm leading-relaxed text-data-grey">
-                  Her firsts, fresh from the oven and kept in this browser.
+                  Her firsts, fresh from the oven, wherever you sign in. The lab sees only your count.
                 </Dialog.Description>
               </div>
               <Dialog.Close

@@ -1,5 +1,6 @@
 import { Component, useState } from 'react';
 import { CalendarCheck, Crown, Globe, Heart, Layers, Leaf, Moon, Sprout, Sun, TreePalm } from 'lucide-react';
+import { SCRAPBOOK_SIZE } from '../cat/scrapbook';
 import { DetailsPopover } from '../shared/DetailBoxes';
 import { bakerLine, bakerTitle } from '../shared/easterEggs';
 import { formatDate, formatHours, userColor } from '../shared/format';
@@ -246,8 +247,9 @@ function Fact({ label, children }) {
 }
 
 // A person's baker card: their earned titles with a line for the first, their
-// last week, and a few facts about how they bake.
-function BakerCardContent({ user, profile, rank, range, rangeTitle, share, who }) {
+// last week, a few facts about how they bake, and how many moments of Mochi's
+// their scrapbook has (null while the Worker has none of it).
+function BakerCardContent({ user, profile, moments, rank, range, rangeTitle, share, who }) {
   const now = Date.now() / 1000;
   const traits = bakerTraits(profile, now);
   const [main, ...more] = traits;
@@ -322,6 +324,11 @@ function BakerCardContent({ user, profile, rank, range, rangeTitle, share, who }
             {Math.round(profile.lifetime_gpu_hours).toLocaleString('en-US')} h since {formatDate(profile.since)}
           </Fact>
         )}
+        {moments != null && (
+          <Fact label="Mochi’s scrapbook">
+            {Math.min(moments, SCRAPBOOK_SIZE)} of {SCRAPBOOK_SIZE}
+          </Fact>
+        )}
       </div>
     </div>
   );
@@ -349,7 +356,7 @@ class CardGuard extends Component {
 
 // The user's name in the ranking, which opens their baker card on a click or a
 // long hover; on hover a soft underline draws in, like the server names.
-export default function BakerName({ user, profile, rank, range, rangeTitle, share, who }) {
+export default function BakerName({ user, profile, moments, rank, range, rangeTitle, share, who }) {
   return (
     <DetailsPopover
       width="w-80"
@@ -358,6 +365,7 @@ export default function BakerName({ user, profile, rank, range, rangeTitle, shar
           <BakerCardContent
             user={user}
             profile={profile}
+            moments={moments}
             rank={rank}
             range={range}
             rangeTitle={rangeTitle}

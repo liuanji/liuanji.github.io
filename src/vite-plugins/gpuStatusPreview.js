@@ -45,8 +45,8 @@ async function waitForFirstPublish(filesDir) {
 // (`npm run dev:top`). It runs servermonitor's simulator, which publishes
 // made-up but realistic files every 30 s, and serves them at
 // /__gpu-status/files/<name>, the same paths the Worker uses, behind a stand-in
-// /__gpu-status/login. Reservations follow the Worker's rules but live in
-// memory, and the session token is simply the username.
+// /__gpu-status/login. Reservations and scrapbooks follow the Worker's rules but
+// live in memory, and the session token is simply the username.
 export default function gpuStatusPreview() {
   return {
     name: 'gpu-status-preview',
@@ -127,6 +127,27 @@ export default function gpuStatusPreview() {
           (a, b) => a.host.localeCompare(b.host) || a.gpu - b.gpu,
         );
         sendJson(response, 200, { reservations });
+      });
+
+      // Whoever signs in starts without a scrapbook; most others have a made-up
+      // number of moments, and every fourth none yet.
+      const scrapbooks = new Map();
+      server.middlewares.use('/__gpu-status/scrapbooks', async (request, response) => {
+        const user = sessionUser(request);
+        if (!user) return sendJson(response, 401, { error: 'login required' });
+        if (request.method === 'POST') {
+          const { moments } = await readBody(request);
+          const book = { ...scrapbooks.get(user) };
+          for (const [id, at] of Object.entries(moments ?? {})) book[id] = Math.min(at, book[id] ?? at);
+          scrapbooks.set(user, book);
+        }
+        const roster = await readRoster();
+        const accounts = [...new Set(Object.values(roster.hosts).flatMap((host) => host.users))];
+        const counts = Object.fromEntries(
+          accounts.map((name, index) => [name, (index * 37) % 160]).filter(([name], index) => index % 4 && name !== user),
+        );
+        for (const [name, book] of scrapbooks) counts[name] = Object.keys(book).length;
+        sendJson(response, 200, { mine: scrapbooks.get(user) ?? {}, counts });
       });
 
       server.middlewares.use('/__gpu-status/files', async (request, response) => {

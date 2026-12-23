@@ -12,6 +12,8 @@ instead of being billed.
 | `GET /files/<name>` | `Authorization: Bearer <session>`; CORS only for `ALLOWED_ORIGINS` | the stored JSON text; the overview also carries `reservations` |
 | `POST /reservations` | session, 10 per person per minute | body `{"host", "gpu", "minutes"}` (1–240); reserves a free GPU |
 | `DELETE /reservations/<host>/<gpu>` | session | releases your own reservation |
+| `GET /scrapbooks` | session | your own scrapbook of the bakery cat and everyone's counts: `{"mine": {"<moment>": <unix ms>}, "counts": {"<name>": <number>}}` |
+| `POST /scrapbooks` | session, 10 per person per minute | body `{"moments": {"<moment>": <unix ms>}}`; adds them to your scrapbook, keeping the earlier time of any it has, and returns the same as `GET` |
 
 Only usernames in the **roster** may sign in: the servers' login accounts, which
 the jump machine lists during its 30-minute disk check and uploads as the
@@ -24,6 +26,12 @@ GPUs per person, only on servers where they have an account. They live in the
 `reservations` table, one row per GPU that is overwritten when the GPU is
 reserved again, so each reserve or release is a single D1 row write. The page
 reads them from the overview it already polls, so they add no requests.
+
+**Scrapbooks** hold when each person's cat first did each thing. A moment
+happens once, so a person writes at most 183 rows, ever; each scrapbook is one
+row, so reading everyone's counts costs one row per person. Only the counts of
+others are served, never their moments or times. The page keeps its own copy
+and sends what the Worker lacks, so nothing is lost while the Worker is down.
 
 File contents are sent as JSON *strings* so the Worker stores them without
 parsing (the free plan allows 10 ms CPU per request).
@@ -95,6 +103,11 @@ openssl rand -hex 32 | npx wrangler secret put SESSION_SECRET
 
 Until both are set, `/login` answers 503 and `/files/*` answers 401. To change
 the password, run the first command again; existing sessions stop working.
+
+## Updating
+
+After a change to the Worker, run `npm run deploy`. If `schema.sql` has a new
+table, run `npm run db:init` first; it leaves the existing tables as they are.
 
 ## Test
 

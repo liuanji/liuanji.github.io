@@ -16,3 +16,12 @@ CREATE TABLE IF NOT EXISTS reservations (
   ends_at INTEGER NOT NULL,
   PRIMARY KEY (host, gpu)
 ) WITHOUT ROWID;
+
+-- Each person's scrapbook of their bakery cat: moments is a JSON object of when
+-- she first did each thing (unix ms), and count how many it holds. One row per
+-- person, so reading everyone's count costs as many rows as there are people.
+CREATE TABLE IF NOT EXISTS scrapbooks (
+  user TEXT PRIMARY KEY,
+  moments TEXT NOT NULL,
+  count INTEGER NOT NULL
+) WITHOUT ROWID;
