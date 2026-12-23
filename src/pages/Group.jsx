@@ -9,7 +9,7 @@ import { ParseMarkdown } from '../lib/utils';
 const PI = {
   name: 'Anji Liu',
   role: 'Principal Investigator',
-  photo: '/photos/anji.png',
+  photo: '/photos/anji.jpg',
   bio: 'Assistant Professor at NUS SoC',
   website: '/#',
   twitter: 'https://x.com/liu_anji',
@@ -31,7 +31,7 @@ const currentMembers = [
     name: 'Kodai Kawamura',
     role: 'PhD Student',
     year: '1st year',
-    photo: '/photos/kodai.png',
+    photo: '/photos/kodai.jpg',
     interests: 'Diffusion Language Models',
     // twitter: '#',
     linkedin: 'https://www.linkedin.com/in/kodai-kawamura-498b75251/',
@@ -221,7 +221,7 @@ export default function Group() {
             {/* <h1 className="font-tight font-bold text-5xl lg:text-6xl text-inkwell mb-5">The Tractable Bakery Lab</h1> */}
             <div className="flex items-center gap-4 mb-5">
               <img 
-                src="/logos/logo-plain.png" 
+                src="/logos/logo-small.png" 
                 alt="Tractable Bakery Lab Icon" 
                 className="w-12 h-12 lg:w-16 lg:h-16 object-contain"
               />

@@ -67,7 +67,7 @@ export default function GhostNav({ gutter = 'px-8' }) {
           {/* Ensure your logo image is placed in the public/logos directory and update the file name below */}
           <span className="relative flex-shrink-0">
             <img 
-              src="/logos/logo-plain.png" 
+              src="/logos/logo-small.png" 
               alt="Logo" 
               className="w-6 h-6 object-contain"
             />
