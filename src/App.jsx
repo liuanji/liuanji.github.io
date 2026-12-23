@@ -10,11 +10,14 @@ import Home from './pages/Home';
 import Group from './pages/Group';
 import AllCourses from './pages/AllCourses';
 import Publications from './pages/Publications';
+import Snowfall from './theme/Snowfall';
+import { useTheme } from './theme/theme';
 
 // Loaded on demand so other pages don't download the chart library.
 const Top = lazy(() => import('./pages/Top'));
 
 function App() {
+  const theme = useTheme();
   return (
     <QueryClientProvider client={queryClientInstance}>
       <Router>
@@ -35,6 +38,7 @@ function App() {
           <Route path="*" element={<PageNotFound />} />
         </Routes>
       </Router>
+      {theme === 'snow' && <Snowfall />}
       <Toaster />
     </QueryClientProvider>
   )

@@ -1,0 +1,55 @@
+/* The Snowy theme (see theme.js): all of it needs <html data-theme="snow">. The
+   snow in the air is Snowfall.jsx, and the pretzel's hat is in the navigation
+   bar. */
+
+html[data-theme='snow'] body,
+html[data-theme='snow'] .bg-paper {
+  background-color: #f6f8fb;
+}
+
+/* Settled snow, along the top of every white or dark card, and of anything
+   marked snow-ledge. It reaches 10px above the edge and 9px below, so a card
+   needs that much room, and must not hide what sticks out of it (use
+   overflow-x-clip, or round the part that scrolls, instead of overflow-hidden).
+
+   Three pictures side by side: two tapered ends, and between them a middle that
+   repeats a whole number of times, so the pieces always meet. */
+html[data-theme='snow'] main .bg-white.rounded-2xl.border:not(.overflow-hidden),
+html[data-theme='snow'] main .bg-inkwell.rounded-2xl,
+html[data-theme='snow'] .snow-ledge {
+  position: relative;
+}
+html[data-theme='snow'] main .bg-white.rounded-2xl.border:not(.overflow-hidden)::before,
+html[data-theme='snow'] main .bg-inkwell.rounded-2xl::before,
+html[data-theme='snow'] .snow-ledge::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: -14px;
+  right: 10px;
+  left: 10px;
+  box-sizing: border-box;
+  height: 26px;
+  padding: 0 28px;
+  background:
+    url('./drift-left.svg') left top / 29px 26px no-repeat,
+    url('./drift-right.svg') right top / 29px 26px no-repeat,
+    url('./drift.svg') left top / 240px 26px round no-repeat content-box;
+  pointer-events: none;
+}
+/* Every other card in a row is turned round, so neighbours don't match; a card
+   alone in its button goes by the button's place. */
+html[data-theme='snow'] main .bg-white.rounded-2xl.border:nth-child(even)::before,
+html[data-theme='snow'] main :nth-child(even) > .bg-white.rounded-2xl.border:only-child::before {
+  transform: scaleX(-1);
+}
+@media (max-width: 639px) {
+  html[data-theme='snow'] main .bg-white.rounded-2xl.border:not(.overflow-hidden)::before,
+  html[data-theme='snow'] main .bg-inkwell.rounded-2xl::before,
+  html[data-theme='snow'] .snow-ledge::before {
+    background:
+      url('./drift-left.svg') left top / 29px 26px no-repeat,
+      url('./drift-right.svg') right top / 29px 26px no-repeat,
+      url('./drift-narrow.svg') left top / 120px 26px round no-repeat content-box;
+  }
+}

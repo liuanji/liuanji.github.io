@@ -409,7 +409,7 @@ export default function HostCard({ host, now, reserving = null, token }) {
   const down = outdated || host.status === 'error';
   const dim = outdated ? 'opacity-50' : undefined;
   return (
-    <article data-cat-perch className="bg-white rounded-2xl border border-border-light overflow-hidden">
+    <article data-cat-perch className="bg-white rounded-2xl border border-border-light overflow-x-clip">
       {/* On phones the status sits beside the name, and the GPUs' line under
           both, in full. */}
       <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-border-light px-4 py-3.5 sm:flex-nowrap sm:gap-y-3 sm:px-6 sm:py-4">

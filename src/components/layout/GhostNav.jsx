@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import ThemePicker from '../../theme/ThemePicker';
+import { useTheme } from '../../theme/theme';
 
 const navLinksPI = [
   { label: 'About', href: '#about' },
@@ -21,9 +23,24 @@ const navLinksGroup = [
   { label: 'Contact', href: '#contact' },
 ];
 
+// The pretzel's Santa hat, in the snowy theme.
+function SantaHat() {
+  return (
+    <svg viewBox="0 0 24 24" className="absolute -top-[11px] left-[9px] w-[17px] rotate-[16deg]" aria-hidden="true">
+      <path
+        d="M4 17 C5.5 10.5 9.5 5 15 4.6 C18.6 4.3 21 6.6 21 9.6 C19.3 8.6 17.4 9 16.4 10.6 C15.6 12 16.8 14.8 19 17 Z"
+        fill="#B5545C"
+      />
+      <rect x="2.5" y="15.6" width="18.5" height="4.6" rx="2.3" fill="#F8FAFC" stroke="#CBD5E1" strokeWidth="0.8" />
+      <circle cx="21" cy="10.2" r="2.5" fill="#F8FAFC" stroke="#CBD5E1" strokeWidth="0.8" />
+    </svg>
+  );
+}
+
 // gutter is its side padding, to line it up with the page's content.
 export default function GhostNav({ gutter = 'px-8' }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const snowy = useTheme() === 'snow';
   const location = useLocation();
   const isHome = location.pathname === '/';
 
@@ -51,19 +68,27 @@ export default function GhostNav({ gutter = 'px-8' }) {
           onClick={() => setMobileMenuOpen(false)}
           className="flex items-center gap-2 group hover:opacity-80 transition-opacity"
         >
-          <span className="font-tight font-bold text-inkwell text-lg tracking-tight group-hover:text-synapse transition-colors">
+          {/* The lab's longer name takes two even lines where the bar is tight. */}
+          <span
+            className={`font-tight font-bold text-inkwell text-lg tracking-tight group-hover:text-synapse transition-colors ${
+              isGroup ? 'text-balance max-lg:leading-tight' : ''
+            }`}
+          >
             {isGroup ? 'NUS Tractable Bakery Lab' : 'Anji Liu'}
           </span>
           {/* Ensure your logo image is placed in the public/logos directory and update the file name below */}
-          <img 
-            src="/logos/logo-plain.png" 
-            alt="Logo" 
-            className="w-6 h-6 object-contain"
-          />
+          <span className="relative flex-shrink-0">
+            <img 
+              src="/logos/logo-plain.png" 
+              alt="Logo" 
+              className="w-6 h-6 object-contain"
+            />
+            {snowy && <SantaHat />}
+          </span>
         </Link>
         
         {/* Desktop Menu */}
-        <div className="hidden md:flex items-center gap-8">
+        <div className={`hidden md:flex items-center ${isGroup ? 'gap-5 lg:gap-8' : 'gap-8'}`}>
           {navLinks.map((link) =>
             link.isPage ? (
               <Link
@@ -88,27 +113,34 @@ export default function GhostNav({ gutter = 'px-8' }) {
               </a>
             )
           )}
+          {/* Closer to the links than they are to each other, its own edge being round it. */}
+          <div className="-ml-3 -mr-1.5">
+            <ThemePicker />
+          </div>
         </div>
 
-        {/* Mobile menu toggle button */}
-        <button 
-          className="md:hidden text-data-grey p-2"
-          onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          aria-label="Toggle navigation menu"
-        >
-          {mobileMenuOpen ? (
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
-          ) : (
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <line x1="3" y1="6" x2="21" y2="6" />
-              <line x1="3" y1="12" x2="21" y2="12" />
-              <line x1="3" y1="18" x2="21" y2="18" />
-            </svg>
-          )}
-        </button>
+        {/* On phones: the themes and the menu toggle button */}
+        <div className="flex items-center gap-0.5 md:hidden">
+          <ThemePicker />
+          <button 
+            className="text-data-grey p-2"
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            aria-label="Toggle navigation menu"
+          >
+            {mobileMenuOpen ? (
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            ) : (
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <line x1="3" y1="6" x2="21" y2="6" />
+                <line x1="3" y1="12" x2="21" y2="12" />
+                <line x1="3" y1="18" x2="21" y2="18" />
+              </svg>
+            )}
+          </button>
+        </div>
       </div>
 
       {/* Mobile Menu Dropdown */}

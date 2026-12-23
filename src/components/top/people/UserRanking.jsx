@@ -81,7 +81,7 @@ export default function UserRanking({
       ? cloudEstimate(totalHours, null, who)
       : null;
   return (
-    <div data-cat-perch className="bg-white rounded-2xl border border-border-light overflow-hidden">
+    <div data-cat-perch className="bg-white rounded-2xl border border-border-light">
       {/* The milestone badge sits at the right, centred on the title and
           subtitle; on phones, under them. */}
       <div className="flex flex-col items-start gap-3 border-b border-border-light px-4 pb-4 pt-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-6 sm:pt-5">
@@ -95,7 +95,7 @@ export default function UserRanking({
         <MilestoneBadge lifetime={lifetime} pace={pace} />
       </div>
       {users.length ? (
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto rounded-b-[15px]">
           <table className="w-full text-sm">
             <thead>
               <tr className="whitespace-nowrap font-mono text-[11px] uppercase tracking-wider text-data-grey/70">

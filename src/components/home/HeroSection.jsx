@@ -28,7 +28,7 @@ export default function HeroSection() {
             transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
             className="lg:col-span-2 flex justify-center lg:justify-start"
           >
-            <div className="relative">
+            <div className="snow-ledge relative">
               <div className="w-64 h-64 lg:w-80 lg:h-80 rounded-2xl overflow-hidden ring-1 ring-border-light">
                 <img
                   src={profile.avatarUrl}

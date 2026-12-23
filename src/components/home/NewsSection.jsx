@@ -98,10 +98,10 @@ export default function NewsSection() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           transition={{ duration: 0.5, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
-          className="bg-white rounded-2xl border border-border-light overflow-hidden"
+          className="bg-white rounded-2xl border border-border-light"
         >
           <div
-            className="overflow-y-auto max-h-80 divide-y divide-border-light"
+            className="overflow-y-auto max-h-80 rounded-[15px] divide-y divide-border-light"
             style={{ scrollbarWidth: 'thin', scrollbarColor: '#CBD5E1 transparent' }}
           >
             {newsItems.map((item, i) => (

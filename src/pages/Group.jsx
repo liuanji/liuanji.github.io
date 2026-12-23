@@ -281,7 +281,7 @@ export default function Group() {
             <div className="font-mono text-xs text-data-grey/70 uppercase tracking-widest mb-5">
               Alumni <span className="text-data-grey/40">({alumni.length})</span>
             </div>
-            <div className="bg-white rounded-2xl border border-border-light overflow-hidden">
+            <div className="bg-white rounded-2xl border border-border-light overflow-x-clip">
             {alumni.map((person, i) => (
               <div
                 key={person.name}
