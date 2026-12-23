@@ -40,7 +40,8 @@ import {
   SERIES,
   SHARED_GPU_COLOR,
 } from '../components/top/shared/config';
-import { LiveDot, Notice, SectionLabel, SegmentedControl, Switch } from '../components/top/shared/controls';
+import { LiveDot, Notice, SectionLabel, SegmentedControl } from '../components/top/shared/controls';
+import { Switch } from '../components/ui/labelled-switch';
 import {
   cleanupReminders,
   growthReminders,

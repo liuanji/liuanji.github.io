@@ -1,4 +1,5 @@
 import { lazy, Suspense } from 'react'
+import { AnimatePresence } from 'framer-motion';
 import { Toaster } from "./components/ui/toaster"
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClientInstance } from './lib/query-client'
@@ -12,13 +13,14 @@ import AllCourses from './pages/AllCourses';
 import Publications from './pages/Publications';
 import FirstLight from './theme/FirstLight';
 import Snowfall from './theme/Snowfall';
-import { useTheme } from './theme/theme';
+import { useMotion, useTheme } from './theme/theme';
 
 // Loaded on demand so other pages don't download the chart library.
 const Top = lazy(() => import('./pages/Top'));
 
 function App() {
   const theme = useTheme();
+  const moving = useMotion();
   return (
     <QueryClientProvider client={queryClientInstance}>
       <Router>
@@ -39,8 +41,8 @@ function App() {
           <Route path="*" element={<PageNotFound />} />
         </Routes>
       </Router>
-      {theme === 'snow' && <Snowfall />}
-      {theme === 'newyear' && <FirstLight />}
+      <AnimatePresence>{theme === 'snow' && moving && <Snowfall key="snowfall" />}</AnimatePresence>
+      {theme === 'newyear' && <FirstLight moving={moving} />}
       <Toaster />
     </QueryClientProvider>
   )

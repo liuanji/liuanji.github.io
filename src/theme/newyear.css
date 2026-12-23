@@ -39,7 +39,8 @@ html[data-theme='newyear'] main .text-blue-500 {
   max-width: none;
   height: 100%;
 }
-/* A bank of mist between the far hills and the near ones, slowly to and fro. */
+/* A bank of mist between the far hills and the near ones, slowly to and fro
+   (from half-way, which is also where it stays without moving parts). */
 .first-light-mist {
   position: absolute;
   bottom: 11.25%;
@@ -48,7 +49,7 @@ html[data-theme='newyear'] main .text-blue-500 {
   height: 7.5%;
   background: radial-gradient(closest-side, #fff, rgb(255 255 255 / 0.5) 55%, transparent);
   opacity: 0.75;
-  animation: first-light-drift 60s ease-in-out infinite alternate;
+  animation: first-light-drift 60s ease-in-out -30s infinite alternate;
 }
 @keyframes first-light-drift {
   from {
@@ -143,13 +144,5 @@ html[data-theme='newyear'] main :is(#about .snow-ledge, section:not(#storage) ar
   }
   .first-light-flock {
     scale: 0.75;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .first-light-flock {
-    display: none;
-  }
-  .first-light-mist {
-    animation: none;
   }
 }

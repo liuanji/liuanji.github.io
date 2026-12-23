@@ -1,4 +1,6 @@
 import { useEffect, useRef } from 'react';
+import { motion } from 'framer-motion';
+import { FADE } from './theme';
 
 // Flakes per 10,000 px² of screen, the radius of the smallest and nearest (px),
 // and how many in a hundred are crystals rather than soft dots.
@@ -54,12 +56,11 @@ function drawCrystal(context, x, y, radius, angle) {
 }
 
 // Light snow over the whole window, starting under the navigation bar. It takes
-// no clicks, and there is none for viewers who prefer reduced motion: flakes
-// hanging still only look like specks.
+// no clicks. Without moving parts there is none at all (App.jsx): flakes hanging
+// still only look like specks.
 export default function Snowfall() {
   const canvasRef = useRef(null);
   useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
     const canvas = canvasRef.current;
     const context = canvas.getContext('2d');
     const sharpness = Math.min(2, window.devicePixelRatio || 1);
@@ -154,8 +155,12 @@ export default function Snowfall() {
   }, []);
   return (
     // In front of the page and its pop-up boxes (z-50), but not of the navigation bar.
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 top-16 z-[60] print:hidden" aria-hidden="true">
+    <motion.div
+      {...FADE}
+      className="pointer-events-none fixed inset-x-0 bottom-0 top-16 z-[60] print:hidden"
+      aria-hidden="true"
+    >
       <canvas ref={canvasRef} className="block h-full w-full" />
-    </div>
+    </motion.div>
   );
 }

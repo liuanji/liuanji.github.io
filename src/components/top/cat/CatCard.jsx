@@ -6,7 +6,7 @@ import { useBoxGap } from '@/theme/theme';
 import { joyLevel, useJoy } from './joy';
 import { ScrapbookDialog } from './Scrapbook';
 import { SCRAPBOOK_SIZE, useScrapbook } from './scrapbook';
-import { Switch } from '../shared/controls';
+import { Switch } from '../../ui/labelled-switch';
 import {
   DropdownMenu,
   DropdownMenuContent,

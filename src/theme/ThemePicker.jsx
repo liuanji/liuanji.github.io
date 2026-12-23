@@ -1,13 +1,15 @@
 import { Check, Palette, Snowflake, Sunrise } from 'lucide-react';
+import { Switch } from '@/components/ui/labelled-switch';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import SantaHat from './SantaHat';
-import { THEMES, setTheme, useTheme } from './theme';
+import { THEMES, setMotion, setTheme, useMotion, useTheme } from './theme';
 
-// What stands for each theme on the button that opens the picker.
+// What stands for each theme on the button that opens the picker, and the colour
+// of its switch for moving parts.
 const SIGNS = {
   classic: [Palette, 'text-data-grey hover:text-inkwell'],
-  snow: [Snowflake, 'text-[#6F93BF]'],
-  newyear: [Sunrise, 'text-[#C39B76]'],
+  snow: [Snowflake, 'text-[#6F93BF]', 'bg-[#6F93BF]'],
+  newyear: [Sunrise, 'text-[#C39B76]', 'bg-[#C39B76]'],
 };
 
 const GROUND = { classic: '#FAFAFA', snow: '#EEF3F8', newyear: '#FBF7F2' };
@@ -59,10 +61,13 @@ function Preview({ id }) {
 }
 
 // The button in the navigation bar that opens the themes to pick from. The box
-// stays open after a pick, to try one after the other.
+// stays open after a pick, to try one after the other. A theme with moving parts
+// brings a switch that takes them away.
 export default function ThemePicker() {
   const theme = useTheme();
-  const [Sign, tone] = SIGNS[theme];
+  const motion = useMotion();
+  const { moves } = THEMES.find(({ id }) => id === theme);
+  const [Sign, tone, tint] = SIGNS[theme];
   return (
     <Popover>
       <PopoverTrigger asChild>
@@ -81,7 +86,10 @@ export default function ThemePicker() {
         collisionPadding={16}
         className="w-[368px] rounded-2xl border-border-light bg-white p-4 shadow-xl"
       >
-        <div className="mb-3 font-mono text-[11px] uppercase tracking-widest text-data-grey/70">Theme</div>
+        <div className="mb-2.5 flex min-h-6 items-center justify-between gap-4">
+          <div className="font-mono text-[11px] uppercase tracking-widest text-data-grey/70">Theme</div>
+          {moves && <Switch small label="Motion" checked={motion} onChange={setMotion} tint={tint} />}
+        </div>
         <div className="grid grid-cols-3 gap-2 sm:gap-3">
           {THEMES.map(({ id, label }) => (
             <button
