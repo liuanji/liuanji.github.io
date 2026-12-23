@@ -1,0 +1,154 @@
+/* The New Year theme (see theme.js): all of it needs <html data-theme="newyear">.
+   The view behind the page is FirstLight.jsx, and the pretzel's sun is
+   RisingSun.jsx. */
+
+/* The pages and their bands of colour let the view through. */
+html[data-theme='newyear'] .min-h-screen,
+html[data-theme='newyear'] main > section {
+  background: none;
+}
+/* Over the hills, text needs a little more ink to be as clear as in Classic. */
+html[data-theme='newyear'] {
+  --data-grey-rgb: 88 102 123;
+}
+html[data-theme='newyear'] main .text-blue-500 {
+  color: #2563eb;
+}
+
+.first-light {
+  position: fixed;
+  z-index: -10;
+  inset: 0;
+  overflow: hidden;
+  background: linear-gradient(#f6f9fa, #fafaf9 45%, #fcf8f4 74%, #fbf3eb);
+  pointer-events: none;
+}
+/* The hills keep their proportions, as wide as the window or wider, and centred. */
+.first-light-land {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: max(100vw, 151vh);
+  aspect-ratio: 2100 / 640;
+  transform: translateX(-50%);
+}
+.first-light-land img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+}
+/* A bank of mist between the far hills and the near ones, slowly to and fro. */
+.first-light-mist {
+  position: absolute;
+  bottom: 11.25%;
+  left: 25.2%;
+  width: 57.2%;
+  height: 7.5%;
+  background: radial-gradient(closest-side, #fff, rgb(255 255 255 / 0.5) 55%, transparent);
+  opacity: 0.75;
+  animation: first-light-drift 60s ease-in-out infinite alternate;
+}
+@keyframes first-light-drift {
+  from {
+    transform: translateX(-11%);
+  }
+  to {
+    transform: translateX(12%);
+  }
+}
+/* Behind the column of text the hills are a little paler than beside it. */
+.first-light::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: max(17vw, 26vh);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgb(251 251 250 / 0.3) calc(50% - 556px),
+    rgb(251 251 250 / 0.3) calc(50% + 556px),
+    transparent
+  );
+  -webkit-mask-image: linear-gradient(transparent, #000 60%);
+  mask-image: linear-gradient(transparent, #000 60%);
+}
+
+/* The flock takes about a minute to cross, then half a minute passes without it. */
+.first-light-flock {
+  position: absolute;
+  top: 11%;
+  left: 0;
+  width: 130px;
+  height: 44px;
+  overflow: visible;
+  fill: none;
+  stroke: #a3b3bf;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  animation: first-light-cross 108s linear -7s infinite;
+}
+@keyframes first-light-cross {
+  from {
+    transform: translate(-160px, 70px);
+  }
+  68%,
+  to {
+    transform: translate(calc(100vw + 160px), -50px);
+  }
+}
+.first-light-flock path {
+  animation: first-light-flap 1.15s ease-in-out infinite alternate;
+}
+@keyframes first-light-flap {
+  from {
+    transform: scaleY(1.25);
+  }
+  to {
+    transform: scaleY(-0.35);
+  }
+}
+
+/* One little bird has settled: on the portrait, and on the second server's card. */
+html[data-theme='newyear'] main :is(#about .snow-ledge, section:not(#storage) article:nth-of-type(2)) {
+  position: relative;
+}
+html[data-theme='newyear'] main :is(#about .snow-ledge, section:not(#storage) article:nth-of-type(2))::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: -20.5px;
+  right: 42px;
+  width: 25px;
+  height: 21px;
+  background: url('./perch.svg') no-repeat;
+  pointer-events: none;
+}
+
+/* On phones the hills lie so that the sun is in the picture. */
+@media (max-width: 639px) {
+  .first-light-land {
+    left: calc(70vw - 107vh);
+    width: 170vh;
+    transform: none;
+  }
+  .first-light::after {
+    height: 30vh;
+    background: rgb(251 251 250 / 0.25);
+  }
+  .first-light-flock {
+    scale: 0.75;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .first-light-flock {
+    display: none;
+  }
+  .first-light-mist {
+    animation: none;
+  }
+}

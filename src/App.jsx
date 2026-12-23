@@ -10,6 +10,7 @@ import Home from './pages/Home';
 import Group from './pages/Group';
 import AllCourses from './pages/AllCourses';
 import Publications from './pages/Publications';
+import FirstLight from './theme/FirstLight';
 import Snowfall from './theme/Snowfall';
 import { useTheme } from './theme/theme';
 
@@ -39,6 +40,7 @@ function App() {
         </Routes>
       </Router>
       {theme === 'snow' && <Snowfall />}
+      {theme === 'newyear' && <FirstLight />}
       <Toaster />
     </QueryClientProvider>
   )

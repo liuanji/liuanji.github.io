@@ -156,7 +156,7 @@ export default function PublicationsSection() {
   }, [yearOptions]);
 
   return (
-    <section id="publications" className="py-16" style={{ background: '#F8FAFC' }}>
+    <section id="publications" className="py-16 bg-slate-50">
       <div className="max-w-6xl mx-auto px-8">
         <motion.div
           initial={{ opacity: 0, y: 20 }}

@@ -20,7 +20,8 @@ module.exports = {
         paper: '#FAFAFA',
         inkwell: '#0F172A',
         synapse: '#2563EB',
-        'data-grey': '#64748B',
+        // A theme may darken it, by its channels (theme/newyear.css).
+        'data-grey': 'rgb(var(--data-grey-rgb, 100 116 139) / <alpha-value>)',
         'border-light': '#E2E8F0',
   			card: {
   				DEFAULT: 'hsl(var(--card))',

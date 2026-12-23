@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import RisingSun from '../../theme/RisingSun';
 import SantaHat from '../../theme/SantaHat';
 import ThemePicker from '../../theme/ThemePicker';
 import { useTheme } from '../../theme/theme';
@@ -27,7 +28,7 @@ const navLinksGroup = [
 // gutter is its side padding, to line it up with the page's content.
 export default function GhostNav({ gutter = 'px-8' }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const christmas = useTheme() === 'snow';
+  const theme = useTheme();
   const location = useLocation();
   const isHome = location.pathname === '/';
 
@@ -70,7 +71,8 @@ export default function GhostNav({ gutter = 'px-8' }) {
               alt="Logo" 
               className="w-6 h-6 object-contain"
             />
-            {christmas && <SantaHat className="absolute -top-[11px] left-[9px] w-[17px] rotate-[16deg]" />}
+            {theme === 'snow' && <SantaHat className="absolute -top-[11px] left-[9px] w-[17px] rotate-[16deg]" />}
+            {theme === 'newyear' && <RisingSun className="absolute -top-2 left-1/2 w-5 -translate-x-1/2" />}
           </span>
         </Link>
         

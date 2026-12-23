@@ -2,11 +2,12 @@ import { useSyncExternalStore } from 'react';
 
 // The site's themes. Everyone sees Classic until they pick another in the
 // navigation bar (ThemePicker), and their choice is kept in their browser. The
-// theme in use is <html data-theme>, which the stylesheets (snow.css) go by. (An
-// id is what browsers keep, so it stays when a theme's name changes.)
+// theme in use is <html data-theme>, which the stylesheets (snow.css, newyear.css)
+// go by. (An id is what browsers keep, so it stays when a theme's name changes.)
 export const THEMES = [
   { id: 'classic', label: 'Classic' },
   { id: 'snow', label: 'Christmas' },
+  { id: 'newyear', label: 'New Year' },
 ];
 const DEFAULT = 'classic';
 const KEY = 'site-theme';
