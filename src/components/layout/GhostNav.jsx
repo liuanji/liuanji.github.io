@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import SantaHat from '../../theme/SantaHat';
 import ThemePicker from '../../theme/ThemePicker';
 import { useTheme } from '../../theme/theme';
 
@@ -23,24 +24,10 @@ const navLinksGroup = [
   { label: 'Contact', href: '#contact' },
 ];
 
-// The pretzel's Santa hat, in the snowy theme.
-function SantaHat() {
-  return (
-    <svg viewBox="0 0 24 24" className="absolute -top-[11px] left-[9px] w-[17px] rotate-[16deg]" aria-hidden="true">
-      <path
-        d="M4 17 C5.5 10.5 9.5 5 15 4.6 C18.6 4.3 21 6.6 21 9.6 C19.3 8.6 17.4 9 16.4 10.6 C15.6 12 16.8 14.8 19 17 Z"
-        fill="#B5545C"
-      />
-      <rect x="2.5" y="15.6" width="18.5" height="4.6" rx="2.3" fill="#F8FAFC" stroke="#CBD5E1" strokeWidth="0.8" />
-      <circle cx="21" cy="10.2" r="2.5" fill="#F8FAFC" stroke="#CBD5E1" strokeWidth="0.8" />
-    </svg>
-  );
-}
-
 // gutter is its side padding, to line it up with the page's content.
 export default function GhostNav({ gutter = 'px-8' }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const snowy = useTheme() === 'snow';
+  const christmas = useTheme() === 'snow';
   const location = useLocation();
   const isHome = location.pathname === '/';
 
@@ -83,7 +70,7 @@ export default function GhostNav({ gutter = 'px-8' }) {
               alt="Logo" 
               className="w-6 h-6 object-contain"
             />
-            {snowy && <SantaHat />}
+            {christmas && <SantaHat className="absolute -top-[11px] left-[9px] w-[17px] rotate-[16deg]" />}
           </span>
         </Link>
         

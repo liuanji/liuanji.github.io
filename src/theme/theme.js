@@ -2,10 +2,11 @@ import { useSyncExternalStore } from 'react';
 
 // The site's themes. Everyone sees Classic until they pick another in the
 // navigation bar (ThemePicker), and their choice is kept in their browser. The
-// theme in use is <html data-theme>, which the stylesheets (snow.css) go by.
+// theme in use is <html data-theme>, which the stylesheets (snow.css) go by. (An
+// id is what browsers keep, so it stays when a theme's name changes.)
 export const THEMES = [
   { id: 'classic', label: 'Classic' },
-  { id: 'snow', label: 'Snowy' },
+  { id: 'snow', label: 'Christmas' },
 ];
 const DEFAULT = 'classic';
 const KEY = 'site-theme';
@@ -41,4 +42,10 @@ export function setTheme(id) {
 
 export function useTheme() {
   return useSyncExternalStore(subscribe, () => current);
+}
+
+// How far a pop-up box opens from its button: at Christmas at least far enough
+// for the snow on it to stay clear of the button.
+export function useBoxGap(gap) {
+  return useTheme() === 'snow' ? Math.max(gap, 12) : gap;
 }

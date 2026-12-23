@@ -153,8 +153,8 @@ export default function Snowfall() {
     };
   }, []);
   return (
-    // Over the page and its floating bars, under the navigation bar and pop-ups (z-50).
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 top-16 z-[45] print:hidden" aria-hidden="true">
+    // In front of the page and its pop-up boxes (z-50), but not of the navigation bar.
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 top-16 z-[60] print:hidden" aria-hidden="true">
       <canvas ref={canvasRef} className="block h-full w-full" />
     </div>
   );

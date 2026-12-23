@@ -206,7 +206,10 @@ export default function NotesPill({ notes, me = null, children }) {
 
   // In the body, since the page's animated wrapper would pin a fixed element to itself.
   return createPortal(
-    <div className="fixed bottom-4 right-4 z-30 flex justify-end sm:bottom-6 sm:right-6">
+    // (At Christmas, snow settles on the card once the pill has grown into it.)
+    <div
+      className={`fixed bottom-4 right-4 z-30 flex justify-end sm:bottom-6 sm:right-6 ${open ? 'snow-ledge snow-late' : ''}`}
+    >
       <motion.div
         ref={card}
         onPointerEnter={hoverIn}

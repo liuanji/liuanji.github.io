@@ -1,6 +1,5 @@
-/* The Snowy theme (see theme.js): all of it needs <html data-theme="snow">. The
-   snow in the air is Snowfall.jsx, and the pretzel's hat is in the navigation
-   bar. */
+/* The Christmas theme (see theme.js): all of it needs <html data-theme="snow">.
+   The snow in the air is Snowfall.jsx, and the pretzel's hat is SantaHat.jsx. */
 
 html[data-theme='snow'] body,
 html[data-theme='snow'] .bg-paper {
@@ -8,15 +7,16 @@ html[data-theme='snow'] .bg-paper {
 }
 
 /* Settled snow, along the top of every white or dark card, and of anything
-   marked snow-ledge. It reaches 10px above the edge and 9px below, so a card
-   needs that much room, and must not hide what sticks out of it (use
-   overflow-x-clip, or round the part that scrolls, instead of overflow-hidden).
+   marked snow-ledge: the pop-up boxes and the portrait. It reaches 10px above
+   the edge and 9px below, so what it lies on needs that much room, and must not
+   hide what sticks out of it (use overflow-x-clip, or scroll and round a part
+   inside, instead of overflow-hidden).
 
    Three pictures side by side: two tapered ends, and between them a middle that
    repeats a whole number of times, so the pieces always meet. */
 html[data-theme='snow'] main .bg-white.rounded-2xl.border:not(.overflow-hidden),
 html[data-theme='snow'] main .bg-inkwell.rounded-2xl,
-html[data-theme='snow'] .snow-ledge {
+html[data-theme='snow'] .snow-ledge:not(.fixed) {
   position: relative;
 }
 html[data-theme='snow'] main .bg-white.rounded-2xl.border:not(.overflow-hidden)::before,
@@ -42,6 +42,16 @@ html[data-theme='snow'] .snow-ledge::before {
 html[data-theme='snow'] main .bg-white.rounded-2xl.border:nth-child(even)::before,
 html[data-theme='snow'] main :nth-child(even) > .bg-white.rounded-2xl.border:only-child::before {
   transform: scaleX(-1);
+}
+/* On a box that grows into place, the snow settles once it has. */
+html[data-theme='snow'] .snow-late::before {
+  animation: snow-settle 0.3s ease-out 0.25s backwards;
+}
+@keyframes snow-settle {
+  from {
+    opacity: 0;
+    transform: translateY(-5px);
+  }
 }
 @media (max-width: 639px) {
   html[data-theme='snow'] main .bg-white.rounded-2xl.border:not(.overflow-hidden)::before,

@@ -261,135 +261,137 @@ export default function MilestoneBadge({ lifetime, pace = null }) {
         align="end"
         sideOffset={8}
         collisionPadding={16}
-        // Its pyramid stays put while the rest scrolls; on phones, too short for
-        // that, the whole box does.
-        className="flex max-h-[var(--radix-popover-content-available-height)] w-96 flex-col rounded-2xl border-border-light bg-white p-5 shadow-xl max-sm:overflow-y-auto max-sm:overflow-x-hidden max-sm:overscroll-contain"
+        className="w-96 rounded-2xl border-border-light bg-white p-0 shadow-xl"
       >
-        <div className="flex-shrink-0 text-center">
-          <PastryMountain reached={reached} />
-          <p className="mt-3 font-mono text-[10px] uppercase tracking-widest text-data-grey/70">Lab milestone</p>
-          <h4 className="mt-0.5 font-tight text-lg font-semibold leading-tight" style={{ color: CRUST }}>
-            {current.rank}
-          </h4>
-          <p className="mt-1 font-tight text-2xl font-semibold tabular-nums text-inkwell">
-            {Math.round(hours).toLocaleString('en-US')}{' '}
-            <span className="text-base font-medium text-data-grey">GPU hours</span>
-          </p>
-          {lifetime.since && <p className="font-mono text-[11px] text-data-grey">since {formatDate(lifetime.since)}</p>}
-        </div>
+        {/* Its pyramid stays put while the rest scrolls; on phones, too short for
+            that, the whole box does. */}
+        <div className="flex max-h-[calc(var(--radix-popover-content-available-height)-2px)] flex-col p-5 max-sm:overflow-y-auto max-sm:overflow-x-hidden max-sm:overscroll-contain max-sm:rounded-[15px]">
+          <div className="flex-shrink-0 text-center">
+            <PastryMountain reached={reached} />
+            <p className="mt-3 font-mono text-[10px] uppercase tracking-widest text-data-grey/70">Lab milestone</p>
+            <h4 className="mt-0.5 font-tight text-lg font-semibold leading-tight" style={{ color: CRUST }}>
+              {current.rank}
+            </h4>
+            <p className="mt-1 font-tight text-2xl font-semibold tabular-nums text-inkwell">
+              {Math.round(hours).toLocaleString('en-US')}{' '}
+              <span className="text-base font-medium text-data-grey">GPU hours</span>
+            </p>
+            {lifetime.since && <p className="font-mono text-[11px] text-data-grey">since {formatDate(lifetime.since)}</p>}
+          </div>
 
-        {/* On a short screen the rest scrolls under the pile, which stays put so its
-            hover lines are never clipped. */}
-        <div className="-mr-2 min-h-0 overflow-y-auto overscroll-contain pr-2 [scrollbar-width:thin] max-sm:mr-0 max-sm:flex-shrink-0 max-sm:overflow-visible max-sm:pr-0">
-          {lifetime.models.length > 0 && (
-            <ul className="mt-4 space-y-1 border-t border-border-light pt-3">
-              {lifetime.models.map((model) => (
-                <li key={model.model} className="flex items-baseline justify-between gap-3 font-mono text-[11px]">
-                  <span className="min-w-0 truncate text-data-grey" title={model.model}>
-                    {shortModel(model.model)}
+          {/* On a short screen the rest scrolls under the pile, which stays put so its
+              hover lines are never clipped. */}
+          <div className="-mr-2 min-h-0 overflow-y-auto overscroll-contain pr-2 [scrollbar-width:thin] max-sm:mr-0 max-sm:flex-shrink-0 max-sm:overflow-visible max-sm:pr-0">
+            {lifetime.models.length > 0 && (
+              <ul className="mt-4 space-y-1 border-t border-border-light pt-3">
+                {lifetime.models.map((model) => (
+                  <li key={model.model} className="flex items-baseline justify-between gap-3 font-mono text-[11px]">
+                    <span className="min-w-0 truncate text-data-grey" title={model.model}>
+                      {shortModel(model.model)}
+                    </span>
+                    <span className="whitespace-nowrap tabular-nums text-inkwell">
+                      {Math.round(model.gpu_hours).toLocaleString('en-US')} h
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <CloudLine value={value} />
+            {/* The electricity the servers have drawn (counted since energy_since), put in everyday terms. */}
+            {kwh > 0 && (
+              <EnergyLine kwh={kwh} since={lifetime.energy_since !== lifetime.since && lifetime.energy_since} />
+            )}
+
+            {next && (
+              <div className="mt-3">
+                {/* From nothing to the next milestone, with a sliver showing even at the very start. */}
+                <div className="flex items-center gap-2 font-mono text-[10px] tabular-nums text-data-grey/70">
+                  <div className="h-1.5 flex-1 overflow-hidden rounded-full" style={{ backgroundColor: '#F6EEDD' }}>
+                    <div
+                      className="h-full rounded-full"
+                      style={{ width: `max(${progress * 100}%, 0.5rem)`, backgroundColor: CRUST }}
+                    />
+                  </div>
+                  {/* In the same ink as the payback share below. */}
+                  <span className="text-[11px] text-inkwell">{short(next.hours)}</span>
+                </div>
+                <p className="mt-1.5 font-mono text-[11px] text-data-grey">
+                  {Math.ceil(next.hours - hours).toLocaleString('en-US')} h to{' '}
+                  <span style={{ color: CRUST }}>{next.rank}</span>
+                </p>
+              </div>
+            )}
+            {/* How much of what the servers cost the GPU time's cloud value has paid
+                back, as a share only, and when it may all be paid at the recent pace. */}
+            <div className="mt-3 border-t border-border-light pt-3">
+              <div className="mb-1.5 flex items-baseline justify-between gap-3 font-mono text-[10px] uppercase tracking-widest text-data-grey/70">
+                <span>{laps ? 'Paid off · bonus bakes' : 'Paying off the servers'}</span>
+                <span className="flex items-center gap-1 text-[11px] normal-case tracking-normal tabular-nums text-inkwell">
+                  {laps > 0 && <Crown className="h-3 w-3" strokeWidth={2.2} style={{ color: CRUST, fill: BUTTER }} />}
+                  {paidShare(paid)}
+                </span>
+              </div>
+              {/* Before the price: progress to it. After: a golden croissant for each time the
+                  servers have paid for themselves (one and a count past five), and the bar
+                  fills again towards the next. */}
+              <div className="flex items-center gap-2">
+                {laps > 0 && (
+                  <span className="flex items-center gap-0.5" title={`Paid for ${laps === 1 ? 'once' : `${laps} times`}`}>
+                    {Array.from({ length: laps > 5 ? 1 : laps }, (_, index) => (
+                      <Croissant
+                        key={index}
+                        className="h-3.5 w-3.5"
+                        strokeWidth={1.8}
+                        style={{ color: CRUST, fill: GOLD }}
+                        aria-hidden="true"
+                      />
+                    ))}
+                    {laps > 5 && <span className="font-mono text-[10px] text-data-grey">×{laps}</span>}
                   </span>
-                  <span className="whitespace-nowrap tabular-nums text-inkwell">
-                    {Math.round(model.gpu_hours).toLocaleString('en-US')} h
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          <CloudLine value={value} />
-          {/* The electricity the servers have drawn (counted since energy_since), put in everyday terms. */}
-          {kwh > 0 && (
-            <EnergyLine kwh={kwh} since={lifetime.energy_since !== lifetime.since && lifetime.energy_since} />
-          )}
-
-          {next && (
-            <div className="mt-3">
-              {/* From nothing to the next milestone, with a sliver showing even at the very start. */}
-              <div className="flex items-center gap-2 font-mono text-[10px] tabular-nums text-data-grey/70">
+                )}
                 <div className="h-1.5 flex-1 overflow-hidden rounded-full" style={{ backgroundColor: '#F6EEDD' }}>
                   <div
                     className="h-full rounded-full"
-                    style={{ width: `max(${progress * 100}%, 0.5rem)`, backgroundColor: CRUST }}
+                    style={{
+                      width: `max(${(laps ? lap : paid) * 100}%, 0.5rem)`,
+                      backgroundColor: laps ? GOLD_DEEP : CRUST,
+                    }}
                   />
                 </div>
-                {/* In the same ink as the payback share below. */}
-                <span className="text-[11px] text-inkwell">{short(next.hours)}</span>
               </div>
-              <p className="mt-1.5 font-mono text-[11px] text-data-grey">
-                {Math.ceil(next.hours - hours).toLocaleString('en-US')} h to{' '}
-                <span style={{ color: CRUST }}>{next.rank}</span>
+              <p className="mt-2 text-xs leading-relaxed text-data-grey">
+                {laps > 0 && (
+                  <>
+                    <span className="text-inkwell">
+                      {laps === 1
+                        ? 'The ovens have paid for themselves!'
+                        : laps === 2
+                          ? 'The ovens have paid for themselves twice over!'
+                          : `The ovens have paid for themselves ${laps} times over!`}
+                    </span>{' '}
+                    Every bake from here is a bonus batch.{' '}
+                  </>
+                )}
+                {paidOn ? (
+                  <>
+                    At the pace of {paceOf}, about {Math.round(gpuHoursPerDay).toLocaleString('en-US')} GPU hours a day,{' '}
+                    {laps ? (
+                      <>the {ORDINALS[laps] ?? `${laps + 1}th`} bakery’s worth is baked around </>
+                    ) : (
+                      <>brezel, croissant and toast pay for themselves around </>
+                    )}
+                    <span className="text-inkwell">{monthYear.format(paidOn)}</span>.
+                  </>
+                ) : laps ? null : (
+                  'No baking in this period yet, so no forecast.'
+                )}
               </p>
             </div>
-          )}
-          {/* How much of what the servers cost the GPU time's cloud value has paid
-              back, as a share only, and when it may all be paid at the recent pace. */}
-          <div className="mt-3 border-t border-border-light pt-3">
-            <div className="mb-1.5 flex items-baseline justify-between gap-3 font-mono text-[10px] uppercase tracking-widest text-data-grey/70">
-              <span>{laps ? 'Paid off · bonus bakes' : 'Paying off the servers'}</span>
-              <span className="flex items-center gap-1 text-[11px] normal-case tracking-normal tabular-nums text-inkwell">
-                {laps > 0 && <Crown className="h-3 w-3" strokeWidth={2.2} style={{ color: CRUST, fill: BUTTER }} />}
-                {paidShare(paid)}
-              </span>
-            </div>
-            {/* Before the price: progress to it. After: a golden croissant for each time the
-                servers have paid for themselves (one and a count past five), and the bar
-                fills again towards the next. */}
-            <div className="flex items-center gap-2">
-              {laps > 0 && (
-                <span className="flex items-center gap-0.5" title={`Paid for ${laps === 1 ? 'once' : `${laps} times`}`}>
-                  {Array.from({ length: laps > 5 ? 1 : laps }, (_, index) => (
-                    <Croissant
-                      key={index}
-                      className="h-3.5 w-3.5"
-                      strokeWidth={1.8}
-                      style={{ color: CRUST, fill: GOLD }}
-                      aria-hidden="true"
-                    />
-                  ))}
-                  {laps > 5 && <span className="font-mono text-[10px] text-data-grey">×{laps}</span>}
-                </span>
-              )}
-              <div className="h-1.5 flex-1 overflow-hidden rounded-full" style={{ backgroundColor: '#F6EEDD' }}>
-                <div
-                  className="h-full rounded-full"
-                  style={{
-                    width: `max(${(laps ? lap : paid) * 100}%, 0.5rem)`,
-                    backgroundColor: laps ? GOLD_DEEP : CRUST,
-                  }}
-                />
-              </div>
-            </div>
-            <p className="mt-2 text-xs leading-relaxed text-data-grey">
-              {laps > 0 && (
-                <>
-                  <span className="text-inkwell">
-                    {laps === 1
-                      ? 'The ovens have paid for themselves!'
-                      : laps === 2
-                        ? 'The ovens have paid for themselves twice over!'
-                        : `The ovens have paid for themselves ${laps} times over!`}
-                  </span>{' '}
-                  Every bake from here is a bonus batch.{' '}
-                </>
-              )}
-              {paidOn ? (
-                <>
-                  At the pace of {paceOf}, about {Math.round(gpuHoursPerDay).toLocaleString('en-US')} GPU hours a day,{' '}
-                  {laps ? (
-                    <>the {ORDINALS[laps] ?? `${laps + 1}th`} bakery’s worth is baked around </>
-                  ) : (
-                    <>brezel, croissant and toast pay for themselves around </>
-                  )}
-                  <span className="text-inkwell">{monthYear.format(paidOn)}</span>.
-                </>
-              ) : laps ? null : (
-                'No baking in this period yet, so no forecast.'
-              )}
+            <p className="mt-3 border-t border-border-light pt-3 font-mono text-[11px] italic text-data-grey/80">
+              {milestoneLine(current)}
             </p>
           </div>
-          <p className="mt-3 border-t border-border-light pt-3 font-mono text-[11px] italic text-data-grey/80">
-            {milestoneLine(current)}
-          </p>
         </div>
       </PopoverContent>
     </Popover>

@@ -1,5 +1,6 @@
 import { Check, Snowflake } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import SantaHat from './SantaHat';
 import { THEMES, setTheme, useTheme } from './theme';
 
 const FLAKES = [
@@ -13,17 +14,17 @@ const FLAKES = [
   [84, 27],
 ];
 
-// A theme in miniature: a card on its page, under snow in the snowy one.
+// A theme in miniature: a card on its page, under snow and a hat at Christmas.
 function Preview({ id }) {
-  const snowy = id === 'snow';
+  const christmas = id === 'snow';
   return (
     <svg viewBox="0 0 112 64" className="h-auto w-full rounded-lg" aria-hidden="true">
-      <rect width="112" height="64" fill={snowy ? '#EEF3F8' : '#FAFAFA'} />
+      <rect width="112" height="64" fill={christmas ? '#EEF3F8' : '#FAFAFA'} />
       <rect x="14" y="20" width="84" height="34" rx="5" fill="#FFFFFF" stroke="#E2E8F0" />
       <rect x="22" y="30" width="14" height="2.5" rx="1.25" fill="#2563EB" />
       <rect x="22" y="37" width="58" height="2" rx="1" fill="#CBD5E1" />
       <rect x="22" y="42" width="42" height="2" rx="1" fill="#E2E8F0" />
-      {snowy && (
+      {christmas && (
         <>
           <path
             d="M17 20 C21 16 28 15.6 36 16.4 S50 14.4 60 15.4 74 17 82 15.6 93 17 95 20 C92 21.8 86 20.6 80 21.6 S74 24.4 71 23.4 66 20.8 58 21.4 44 22.8 38 21.4 32 24.2 29 22.6 21 21.6 17 20 Z"
@@ -34,6 +35,7 @@ function Preview({ id }) {
           {FLAKES.map(([x, y]) => (
             <circle key={x} cx={x} cy={y} r="1.6" fill="#B0C5DE" />
           ))}
+          <SantaHat x="80" y="2" width="19" height="19" transform="rotate(14 89 12)" />
         </>
       )}
     </svg>

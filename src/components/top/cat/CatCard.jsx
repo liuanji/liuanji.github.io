@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { CatScene, MOODS, STAGES, APPETITE, moodOf, stageOf } from './BakeryCat';
 import { DetailsPopover } from '../shared/DetailBoxes';
+import { useBoxGap } from '@/theme/theme';
 import { joyLevel, useJoy } from './joy';
 import { ScrapbookDialog } from './Scrapbook';
 import { SCRAPBOOK_SIZE, useScrapbook } from './scrapbook';
@@ -231,47 +232,55 @@ function ActionsMenu({ quiet = false }) {
           ))}
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent ref={content} align="end" className="max-h-80 w-56 overflow-y-auto font-mono text-[11px]">
-        {opened ? (
-          <>
-            <DropdownMenuItem
-              className="gap-1 py-1 text-[10px] uppercase tracking-wide text-data-grey"
-              onSelect={stay(null)}
-            >
-              <ChevronLeft className="h-3 w-3" aria-hidden="true" />
-              {opened[0]}
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            {isGpuGroup(opened[1]) && !gpus.running && !gpus.idle && (
-              <DropdownMenuLabel className="py-1 text-[10px] font-normal text-data-grey/70">
-                Scroll a GPU into view
-              </DropdownMenuLabel>
-            )}
-            {opened[1].map(([code, label]) => (
+      <DropdownMenuContent
+        ref={content}
+        align="end"
+        sideOffset={useBoxGap(4)}
+        className="snow-ledge w-56 overflow-visible p-0 font-mono text-[11px]"
+      >
+        {/* (Under the Christmas theme's snow the first line needs a little more room.) */}
+        <div className="max-h-[318px] overflow-y-auto rounded-[5px] p-1 [[data-theme=snow]_&]:pt-2.5">
+          {opened ? (
+            <>
               <DropdownMenuItem
-                key={code}
-                disabled={
-                  (quiet && MOVES_CARDS.has(code)) ||
-                  (code.startsWith('gpu:') && !(code === 'gpu:oil' ? gpus.idle : gpus.running))
-                }
-                className="py-1 text-[11px]"
-                onSelect={() => window.dispatchEvent(new CustomEvent('bakery-cat-do', { detail: code }))}
+                className="gap-1 py-1 text-[10px] uppercase tracking-wide text-data-grey"
+                onSelect={stay(null)}
               >
-                {label}
+                <ChevronLeft className="h-3 w-3" aria-hidden="true" />
+                {opened[0]}
               </DropdownMenuItem>
-            ))}
-          </>
-        ) : (
-          ACTIONS.map(([group, actions]) => (
-            <DropdownMenuItem key={group} className="justify-between py-1 text-[11px]" onSelect={stay(group)}>
-              {group}
-              <span className="flex items-center gap-1 text-data-grey">
-                {actions.length}
-                <ChevronRight className="h-3 w-3" aria-hidden="true" />
-              </span>
-            </DropdownMenuItem>
-          ))
-        )}
+              <DropdownMenuSeparator />
+              {isGpuGroup(opened[1]) && !gpus.running && !gpus.idle && (
+                <DropdownMenuLabel className="py-1 text-[10px] font-normal text-data-grey/70">
+                  Scroll a GPU into view
+                </DropdownMenuLabel>
+              )}
+              {opened[1].map(([code, label]) => (
+                <DropdownMenuItem
+                  key={code}
+                  disabled={
+                    (quiet && MOVES_CARDS.has(code)) ||
+                    (code.startsWith('gpu:') && !(code === 'gpu:oil' ? gpus.idle : gpus.running))
+                  }
+                  className="py-1 text-[11px]"
+                  onSelect={() => window.dispatchEvent(new CustomEvent('bakery-cat-do', { detail: code }))}
+                >
+                  {label}
+                </DropdownMenuItem>
+              ))}
+            </>
+          ) : (
+            ACTIONS.map(([group, actions]) => (
+              <DropdownMenuItem key={group} className="justify-between py-1 text-[11px]" onSelect={stay(group)}>
+                {group}
+                <span className="flex items-center gap-1 text-data-grey">
+                  {actions.length}
+                  <ChevronRight className="h-3 w-3" aria-hidden="true" />
+                </span>
+              </DropdownMenuItem>
+            ))
+          )}
+        </div>
       </DropdownMenuContent>
     </DropdownMenu>
   );

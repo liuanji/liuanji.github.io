@@ -354,10 +354,12 @@ export function DetailsPopover({ content, width, sticky = false, children }) {
         onInteractOutside={(event) => {
           if (sticky && event.target?.closest?.('[data-cat-layer]')) event.preventDefault();
         }}
-        // On phones a box taller than the room for it scrolls.
-        className={`${width} rounded-2xl border-border-light bg-white p-4 shadow-xl sm:p-5 max-sm:max-h-[var(--radix-popover-content-available-height)] max-sm:overflow-y-auto max-sm:overflow-x-hidden max-sm:overscroll-contain`}
+        className={`${width} rounded-2xl border-border-light bg-white p-0 shadow-xl`}
       >
-        {content}
+        {/* On phones a box taller than the room for it (less its border) scrolls. */}
+        <div className="p-4 sm:p-5 max-sm:max-h-[calc(var(--radix-popover-content-available-height)-2px)] max-sm:overflow-y-auto max-sm:overflow-x-hidden max-sm:overscroll-contain max-sm:rounded-[15px]">
+          {content}
+        </div>
       </PopoverContent>
     </Popover>
   );
