@@ -13,7 +13,7 @@ const PI = {
   bio: 'Assistant Professor at NUS SoC',
   website: '/#',
   twitter: 'https://x.com/liu_anji',
-  linkedin: 'https://linkedin.com/liuanji',
+  linkedin: 'https://www.linkedin.com/in/anji-liu-7610b7190/',
 };
 
 const currentMembers = [
