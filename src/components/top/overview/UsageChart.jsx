@@ -1,7 +1,7 @@
 import { useId, useMemo, useState } from 'react';
 import { Area, ComposedChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Segmented, TextTabs } from '../shared/controls';
-import { breakAtGaps, formatAxisTime, formatFullTime, formatPower, isEstimated, serverPowerW } from '../shared/format';
+import { breakAtGaps, formatAxisTime, formatFullTime, formatPower, serverPowerW } from '../shared/format';
 import { useMorphedSeries } from '../hooks/useGrowingShare';
 
 const TICK = { fill: '#94A3B8', fontSize: 11, fontFamily: 'JetBrains Mono, monospace' };
@@ -29,7 +29,6 @@ function toChartPoints(points) {
     // (A server's reading trails its GPUs' by a minute or so: as they speed up,
     // theirs can briefly be the larger.)
     gpuPower: Math.min(point.power_w, serverPowerW(point)),
-    estimated: isEstimated(point),
     memory: point.memory_percent,
     // Utilization: the GPUs' worth computing (the average load over every GPU)
     // as a share of the GPUs in use.
@@ -77,7 +76,6 @@ function ChartTooltip({ active = false, payload = [], label = 0, view }) {
           </>
         ) : view === 'power' ? (
           <>
-            {row.estimated && 'About '}
             <span className="font-medium tabular-nums">{formatPower(row.power)}</span> drawn
             <span className="text-data-grey"> · {formatPower(row.gpuPower)} by the GPUs</span>
           </>
@@ -134,7 +132,6 @@ export default function UsageChart({ history, range, servers = null, server = 'a
 
   const summary = readings.length ? (
     <>
-      {view === 'power' && readings.some((point) => point.estimated) && 'About '}
       <span className="text-inkwell">{format(view, average, total)}</span> {noun} on average
       {view === 'busy' && heldHours > 0 && (
         <>

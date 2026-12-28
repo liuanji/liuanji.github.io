@@ -51,7 +51,6 @@ import {
   formatObserved,
   formatPercent,
   formatPower,
-  isEstimated,
   serverPowerW,
 } from '../components/top/shared/format';
 import {
@@ -168,7 +167,7 @@ function PeriodTiles({ period, range, history, scope, powerLimit }) {
           label="Server power"
           value={ready ? formatPower(serverPowerW({ ...period, power_w: period.average_power_w })) : '—'}
           share={ready && powerLimit ? period.average_power_w / powerLimit : 0}
-          caption={ready && isEstimated(period) ? 'Estimated average draw' : 'Average total draw'}
+          caption="Average total draw"
         />
       </div>
     </>

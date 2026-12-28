@@ -125,12 +125,6 @@ export function serverPowerW({ power_w: gpus, rest_w: rest, estimated }) {
   );
 }
 
-// Whether that rests on the estimate: not for the odd minute without a reading,
-// as after a restart, which would not show in the figure.
-export function isEstimated({ estimated }) {
-  return Object.values(estimated ?? {}).some((share) => share > 0.05);
-}
-
 // 'hot', 'warm' or null; power without a known limit is never flagged.
 function level(value, levels) {
   if (value == null) return null;
