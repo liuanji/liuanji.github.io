@@ -6,6 +6,7 @@ import { Banner, BannerLink, ScrollList, Segmented } from '../shared/controls';
 import { BoxFooter, DetailsPopover, GLYPH, Metric, QUIET } from '../shared/DetailBoxes';
 import { pressurePhrase } from '../shared/easterEggs';
 import {
+  breakAtGaps,
   cleanupAllowance,
   cleanupGrant,
   cleanupQuota,
@@ -236,7 +237,7 @@ function DiskOverTime({ series, range, color }) {
       </p>
       <div className="h-[120px]">
         <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={points} margin={{ top: 6, right: 18, bottom: 0, left: 0 }}>
+          <AreaChart data={breakAtGaps(readings)} margin={{ top: 6, right: 18, bottom: 0, left: 0 }}>
             <defs>
               <linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor={color} stopOpacity={0.22} />
@@ -286,7 +287,6 @@ function DiskOverTime({ series, range, color }) {
               fill={`url(#${gradient})`}
               dot={false}
               activeDot={{ r: 3, strokeWidth: 1.5, stroke: '#FFFFFF', fill: color }}
-              connectNulls
               isAnimationActive={false}
             />
           </AreaChart>

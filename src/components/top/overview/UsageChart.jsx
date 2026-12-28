@@ -1,7 +1,7 @@
 import { useId, useMemo, useState } from 'react';
 import { Area, ComposedChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Segmented, TextTabs } from '../shared/controls';
-import { formatAxisTime, formatFullTime, formatPower } from '../shared/format';
+import { breakAtGaps, formatAxisTime, formatFullTime, formatPower } from '../shared/format';
 import { useMorphedSeries } from '../hooks/useGrowingShare';
 
 const TICK = { fill: '#94A3B8', fontSize: 11, fontFamily: 'JetBrains Mono, monospace' };
@@ -19,7 +19,7 @@ const INK = '#3E5BA9';
 const INK_SOFT = '#8EA2D8';
 
 function toChartPoints(points) {
-  const rows = points.map((point) => ({
+  const readings = points.map((point) => ({
     timestamp: point.timestamp,
     busy: point.gpus_in_use,
     total: point.gpu_count,
@@ -36,35 +36,17 @@ function toChartPoints(points) {
   }));
   // The line is gently smoothed, an average over about a 48th of the range on
   // each side, so it shows the shape rather than every spike; the words and the
-  // tooltip keep the exact readings.
+  // tooltip keep the exact readings. Time without readings stays empty.
+  const rows = breakAtGaps(readings);
   const reach = Math.max(1, Math.round(rows.length / 48));
   for (const key of [...Object.keys(VIEWS), 'utilized', 'computing']) {
     rows.forEach((row, index) => {
-      const window = rows.slice(Math.max(0, index - reach), index + reach + 1);
+      if (row.busy == null) return;
+      const window = rows.slice(Math.max(0, index - reach), index + reach + 1).filter((item) => item.busy != null);
       row[`${key}Drawn`] = window.reduce((sum, item) => sum + (item[key] ?? 0), 0) / window.length;
     });
   }
-  // Break the line where collection stopped instead of drawing across the gap.
-  const spacings = rows
-    .slice(1)
-    .map((row, index) => row.timestamp - rows[index].timestamp)
-    .sort((a, b) => a - b);
-  const typical = spacings[Math.floor(spacings.length / 2)];
-  if (!typical) return rows;
-  return rows.flatMap((row, index) =>
-    index && row.timestamp - rows[index - 1].timestamp > typical * 2.5
-      ? [
-          {
-            timestamp: rows[index - 1].timestamp + typical,
-            busyDrawn: null,
-            computeDrawn: null,
-            memoryDrawn: null,
-            powerDrawn: null,
-          },
-          row,
-        ]
-      : [row],
-  );
+  return rows;
 }
 
 function format(view, value, total) {

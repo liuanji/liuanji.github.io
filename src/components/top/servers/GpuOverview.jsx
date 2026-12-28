@@ -4,7 +4,7 @@ import { BoxFooter, GLYPH, RING_SERIES } from '../shared/DetailBoxes';
 import { HISTORY_REFRESH_MS, LIVE_REFRESH_MS } from '../shared/config';
 import { Segmented } from '../shared/controls';
 import { pressurePhrase } from '../shared/easterEggs';
-import { formatAxisTime, formatMemory, gpuModels } from '../shared/format';
+import { breakAtGaps, formatAxisTime, formatMemory, gpuModels } from '../shared/format';
 import { useGrowingShare, useMorphedSeries } from '../hooks/useGrowingShare';
 import { useStatusFile } from '../hooks/useStatusFile';
 
@@ -175,9 +175,10 @@ export function GpuOverview({ host, token }) {
       };
     });
   const top = Math.max(1, total, ...rows.map((row) => row.total));
-  const busyShown = useMorphedSeries(rows.map((row) => row.busy / top));
-  const computingShown = useMorphedSeries(rows.map((row) => row.computing / top));
-  const drawn = rows.map((row, index) => ({
+  const spaced = breakAtGaps(rows);
+  const busyShown = useMorphedSeries(spaced.map((row) => (row.busy == null ? null : row.busy / top)));
+  const computingShown = useMorphedSeries(spaced.map((row) => (row.busy == null ? null : row.computing / top)));
+  const drawn = spaced.map((row, index) => ({
     ...row,
     busyShown: busyShown[index],
     computingShown: computingShown[index],
@@ -227,7 +228,7 @@ export function GpuOverview({ host, token }) {
             />
             {/* While hovering the chart, the moment's reading takes the key's
                 place, so nothing covers the chart. */}
-            {hovered ? (
+            {hovered?.busy != null ? (
               <span className="truncate whitespace-nowrap text-[10px] text-inkwell">
                 {formatAxisTime(hovered.timestamp, '24h')} · {Math.round(hovered.busy)}/{hovered.total}
                 <span className="text-data-grey"> · {Math.round(hovered.utilized * 100)}% computing</span>
@@ -350,8 +351,9 @@ export function SystemTrend({ host, part, total = null, color, token }) {
   const rows = (history?.points ?? [])
     .filter((point) => point[key] != null)
     .map((point) => ({ timestamp: point.timestamp, share: point[key] / 100 }));
-  const shown = useMorphedSeries(rows.map((row) => row.share));
-  const drawn = rows.map((row, index) => ({ ...row, shown: shown[index] }));
+  const spaced = breakAtGaps(rows);
+  const shown = useMorphedSeries(spaced.map((row) => row.share));
+  const drawn = spaced.map((row, index) => ({ ...row, shown: shown[index] }));
   const show = (share) =>
     part === 'ram' && total ? formatMemory(share * total) : `${Math.round(share * 100)}%`;
   const average = rows.length ? rows.reduce((sum, row) => sum + row.share, 0) / rows.length : null;
@@ -372,7 +374,7 @@ export function SystemTrend({ host, part, total = null, color, token }) {
           value={range}
           onChange={setRange}
         />
-        {hovered ? (
+        {hovered?.share != null ? (
           <span className="truncate whitespace-nowrap text-[10px] text-inkwell">
             {formatAxisTime(hovered.timestamp, '24h')} · {show(hovered.share)}
           </span>

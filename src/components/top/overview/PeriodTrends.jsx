@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { SERIES } from '../shared/config';
 import { BoxTile } from '../shared/DetailBoxes';
-import { formatAxisTime, formatFullTime, formatPercent, formatPower } from '../shared/format';
+import { breakAtGaps, formatAxisTime, formatFullTime, formatPercent, formatPower } from '../shared/format';
 import { MetricIcon } from './MetricIcons';
 import { useMorphedSeries } from '../hooks/useGrowingShare';
 
@@ -53,31 +53,21 @@ export const TREND_METRICS = {
   },
 };
 
-// The metric's readings in time order, with a gap wherever collection stopped
-// for longer than two and a half of the usual steps, so lines break there.
+// The metric's readings in time order, with gaps where there were none.
 function trendRows(history, metric) {
-  const rows = history.points
-    .map((point) => ({ time: point.timestamp, value: metric.read(point), point }))
-    .filter((row) => row.value != null);
-  const steps = rows
-    .slice(1)
-    .map((row, index) => row.time - rows[index].time)
-    .sort((a, b) => a - b);
-  const typical = steps[Math.floor(steps.length / 2)];
-  if (!typical) return rows;
-  return rows.flatMap((row, index) =>
-    index && row.time - rows[index - 1].time > typical * 2.5
-      ? [{ time: rows[index - 1].time + typical, value: null, point: null }, row]
-      : [row],
+  return breakAtGaps(
+    history.points
+      .map((point) => ({ timestamp: point.timestamp, value: metric.read(point), point }))
+      .filter((row) => row.value != null),
   );
 }
 
 function TrendTooltip({ active = false, payload = [], metric }) {
   if (!active || !payload?.length || payload[0].value == null) return null;
-  const { time, value, point } = payload[0].payload;
+  const { timestamp, value, point } = payload[0].payload;
   return (
     <div className="rounded-lg border border-border-light bg-white/95 px-2.5 py-1.5 font-mono text-[11px] shadow-md backdrop-blur">
-      <div className="text-data-grey">{formatFullTime(time)}</div>
+      <div className="text-data-grey">{formatFullTime(timestamp)}</div>
       <div className="text-inkwell">
         {metric.format(value)}
         {metric === TREND_METRICS.busy && point?.gpu_count ? ` of ${point.gpu_count} GPUs` : ''}
@@ -91,7 +81,7 @@ function Extreme({ label, row, metric }) {
     <div className="rounded-lg bg-[#F6F7F9] px-2.5 py-1.5">
       <div className="font-mono text-[10px] text-data-grey">{label}</div>
       <div className="font-mono text-xs tabular-nums text-inkwell">{row ? metric.format(row.value) : '—'}</div>
-      <div className="truncate font-mono text-[10px] text-data-grey/80">{row ? formatFullTime(row.time) : ' '}</div>
+      <div className="truncate font-mono text-[10px] text-data-grey/80">{row ? formatFullTime(row.timestamp) : ' '}</div>
     </div>
   );
 }
@@ -132,7 +122,7 @@ function TrendDetails({ metric, rows, history, range, scope, average, share }) {
             <LineChart data={drawn} margin={{ top: 6, right: 18, bottom: 0, left: 0 }}>
               <CartesianGrid vertical={false} stroke="#EEF2F6" />
               <XAxis
-                dataKey="time"
+                dataKey="timestamp"
                 type="number"
                 domain={[history.start, history.end]}
                 ticks={[history.start, history.start + span / 2, history.end]}

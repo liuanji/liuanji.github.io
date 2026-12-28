@@ -314,6 +314,22 @@ export function formatFullTime(timestamp) {
   return dayAndClock.format(new Date(timestamp * 1000));
 }
 
+// Readings in time order, with an empty row (just its time) for every step
+// missing where nothing was read for over two and a half of the usual steps, as
+// while a server was down: a line through them breaks there instead of being
+// drawn across.
+export function breakAtGaps(rows) {
+  const steps = rows.slice(1).map((row, index) => row.timestamp - rows[index].timestamp);
+  const usual = [...steps].sort((a, b) => a - b)[Math.floor(steps.length / 2)];
+  return rows.flatMap((row, index) => {
+    const missing = steps[index - 1] > usual * 2.5 ? Math.round(steps[index - 1] / usual) - 1 : 0;
+    const empty = Array.from({ length: missing }, (_, step) => ({
+      timestamp: rows[index - 1].timestamp + (step + 1) * usual,
+    }));
+    return [...empty, row];
+  });
+}
+
 // A host's status is only as fresh as the overview it came in, so age it here:
 // "online" data that has not been refreshed for a while is shown as delayed.
 // Readings older than this are left out of totals and dimmed on the server's card.
