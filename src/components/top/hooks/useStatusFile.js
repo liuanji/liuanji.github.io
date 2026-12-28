@@ -20,7 +20,8 @@ export function skipCacheBriefly() {
   reloadUntil = Date.now() + 20_000;
 }
 
-// One JSON file published by servermonitor (see servermonitor/servermonitor/publish.py).
+// One JSON file published by servermonitor (see servermonitor/servermonitor/publish.py),
+// or none while name is null.
 // While a new host or range loads, the previous file stays on screen as placeholder data.
 // A rejected session fails with error.status 401 and is not retried. Polling pauses
 // in a hidden tab, so the file is fetched again as soon as the tab is visible or
@@ -39,7 +40,7 @@ export function useStatusFile(name, refetchInterval, token) {
       }
       return response.json();
     },
-    enabled: Boolean(gpuStatusUrl && token),
+    enabled: Boolean(name && gpuStatusUrl && token),
     retry: (failures, error) => error.status !== 401 && failures < 3,
     refetchInterval,
     refetchOnWindowFocus: true,

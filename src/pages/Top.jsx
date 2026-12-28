@@ -235,6 +235,13 @@ export default function Top() {
     range.value === '1h' ? LIVE_REFRESH_MS : HISTORY_REFRESH_MS,
     token,
   );
+  // The period tiles' trends stay those of everything shown: the same file,
+  // unless the trend is showing just one server.
+  const wholeHistory = useStatusFile(
+    trendServer === host ? null : `history-${host}-${range.value}`,
+    range.value === '1h' ? LIVE_REFRESH_MS : HISTORY_REFRESH_MS,
+    token,
+  );
   const uptime = useStatusFile(
     `uptime-${range.value}`,
     range.value === '1h' ? LIVE_REFRESH_MS : HISTORY_REFRESH_MS,
@@ -524,7 +531,7 @@ export default function Top() {
                   <PeriodTiles
                     period={period}
                     range={range}
-                    history={history.data}
+                    history={trendServer === host ? history.data : wholeHistory.data}
                     scope={host === 'all' ? 'All servers' : host}
                     powerLimit={selectedHosts.reduce(
                       (total, item) => total + item.gpus.reduce((sum, gpu) => sum + (gpu.power_limit_w ?? 0), 0),
