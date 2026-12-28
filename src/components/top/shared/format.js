@@ -4,6 +4,7 @@ import {
   DISK_LEVELS,
   POWER_LEVELS,
   RAM_LEVELS,
+  SERVER_OVERHEAD_KW,
   TEMPERATURE_LEVELS_C,
   UPTIME_PARTIAL_AT,
   USER_COLOR_HUES,
@@ -101,6 +102,33 @@ export function formatPercent(value) {
 export function formatPower(watts) {
   const value = Number(watts) || 0;
   return value >= 1000 ? `${(value / 1000).toFixed(1)} kW` : `${Math.round(value)} W`;
+}
+
+// What a server draws now (W): its GPUs, and all the others in it as read over
+// the last minutes, or without readings as the config estimates them.
+export function hostPower(host) {
+  return {
+    gpus: host.gpus.reduce((total, gpu) => total + (gpu.power_w ?? 0), 0),
+    others: Math.max(0, host.rest_w ?? (SERVER_OVERHEAD_KW[host.name] ?? 0) * 1000),
+    estimated: host.rest_w == null,
+  };
+}
+
+// The same for the servers of a history point (or a period): their GPUs' draw,
+// the rest as it was read, and the estimate for each one's share of the time
+// without a reading.
+export function serverPowerW({ power_w: gpus, rest_w: rest, estimated }) {
+  if (gpus == null) return null;
+  return Object.entries(estimated ?? {}).reduce(
+    (total, [name, share]) => total + share * (SERVER_OVERHEAD_KW[name] ?? 0) * 1000,
+    gpus + (rest ?? 0),
+  );
+}
+
+// Whether that rests on the estimate: not for the odd minute without a reading,
+// as after a restart, which would not show in the figure.
+export function isEstimated({ estimated }) {
+  return Object.values(estimated ?? {}).some((share) => share > 0.05);
 }
 
 // 'hot', 'warm' or null; power without a known limit is never flagged.
@@ -349,7 +377,9 @@ export function gpuModels(gpus) {
 // Current totals for any set of hosts, so "All" and a single host read the same way.
 // GPUs of a server that has stopped reporting are not counted.
 export function summarize(hosts, now) {
-  const gpus = hosts.filter((host) => hasCurrentData(host, now)).flatMap((host) => host.gpus);
+  const current = hosts.filter((host) => hasCurrentData(host, now));
+  const gpus = current.flatMap((host) => host.gpus);
+  const powers = current.map(hostPower);
   const sum = (key) => gpus.reduce((total, gpu) => total + (Number(gpu[key]) || 0), 0);
   const busy = gpus.filter((gpu) => gpu.busy).length;
   return {
@@ -360,6 +390,9 @@ export function summarize(hosts, now) {
     computeLoad: gpus.length ? sum('utilization') / gpus.length : 0,
     memoryUsedMb: sum('memory_used_mb'),
     memoryTotalMb: sum('memory_total_mb'),
-    powerW: sum('power_w'),
+    // The GPUs' draw, and the whole servers', with whether any of it is an estimate.
+    gpuPowerW: sum('power_w'),
+    powerW: powers.reduce((total, power) => total + power.gpus + power.others, 0),
+    powerEstimated: powers.some((power) => power.estimated),
   };
 }

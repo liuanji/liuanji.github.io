@@ -51,6 +51,8 @@ import {
   formatObserved,
   formatPercent,
   formatPower,
+  isEstimated,
+  serverPowerW,
 } from '../components/top/shared/format';
 import {
   IdleBanner,
@@ -121,7 +123,7 @@ function Freshness({ overview, now }) {
 // Each tile shows its average over the period and opens the
 // metric's trend from the trend chart's history.
 // powerLimit (W) is the shown GPUs' combined power limit, which the power icon
-// measures the average draw against.
+// measures their average draw against; the figure beside it is the whole servers'.
 function PeriodTiles({ period, range, history, scope, powerLimit }) {
   const ready = period?.has_data;
   const trend = { history, range, scope };
@@ -163,10 +165,10 @@ function PeriodTiles({ period, range, history, scope, powerLimit }) {
         <TrendTile
           metric="power"
           {...trend}
-          label="GPU power"
-          value={ready ? formatPower(period.average_power_w) : '—'}
+          label="Server power"
+          value={ready ? formatPower(serverPowerW({ ...period, power_w: period.average_power_w })) : '—'}
           share={ready && powerLimit ? period.average_power_w / powerLimit : 0}
-          caption="Average total draw"
+          caption={ready && isEstimated(period) ? 'Estimated average draw' : 'Average total draw'}
         />
       </div>
     </>

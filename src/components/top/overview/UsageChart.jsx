@@ -1,15 +1,16 @@
 import { useId, useMemo, useState } from 'react';
 import { Area, ComposedChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Segmented, TextTabs } from '../shared/controls';
-import { breakAtGaps, formatAxisTime, formatFullTime, formatPower } from '../shared/format';
+import { breakAtGaps, formatAxisTime, formatFullTime, formatPower, isEstimated, serverPowerW } from '../shared/format';
 import { useMorphedSeries } from '../hooks/useGrowingShare';
 
 const TICK = { fill: '#94A3B8', fontSize: 11, fontFamily: 'JetBrains Mono, monospace' };
 
 // Compute (how many GPUs were in use, against all of them), memory in use or the
-// GPUs' total power draw, in one ink blue. Inside the fade under the GPUs in
+// whole servers' power draw, in one ink blue. Inside the fade under the GPUs in
 // use, a softer line in a lighter tone marks how many GPUs' worth were
-// computing, with a denser fade below it: their utilization.
+// computing, with a denser fade below it: their utilization. Under the servers'
+// draw it marks the GPUs' part.
 const VIEWS = {
   busy: { label: 'Compute' },
   memory: { label: 'Memory' },
@@ -24,7 +25,11 @@ function toChartPoints(points) {
     busy: point.gpus_in_use,
     total: point.gpu_count,
     compute: point.utilization,
-    power: point.power_w,
+    power: serverPowerW(point),
+    // (A server's reading trails its GPUs' by a minute or so: as they speed up,
+    // theirs can briefly be the larger.)
+    gpuPower: Math.min(point.power_w, serverPowerW(point)),
+    estimated: isEstimated(point),
     memory: point.memory_percent,
     // Utilization: the GPUs' worth computing (the average load over every GPU)
     // as a share of the GPUs in use.
@@ -39,7 +44,7 @@ function toChartPoints(points) {
   // tooltip keep the exact readings. Time without readings stays empty.
   const rows = breakAtGaps(readings);
   const reach = Math.max(1, Math.round(rows.length / 48));
-  for (const key of [...Object.keys(VIEWS), 'utilized', 'computing']) {
+  for (const key of [...Object.keys(VIEWS), 'utilized', 'computing', 'gpuPower']) {
     rows.forEach((row, index) => {
       if (row.busy == null) return;
       const window = rows.slice(Math.max(0, index - reach), index + reach + 1).filter((item) => item.busy != null);
@@ -72,7 +77,9 @@ function ChartTooltip({ active = false, payload = [], label = 0, view }) {
           </>
         ) : view === 'power' ? (
           <>
-            <span className="font-medium tabular-nums">{formatPower(row.power)}</span> drawn by the GPUs
+            {row.estimated && 'About '}
+            <span className="font-medium tabular-nums">{formatPower(row.power)}</span> drawn
+            <span className="text-data-grey"> · {formatPower(row.gpuPower)} by the GPUs</span>
           </>
         ) : (
           <>
@@ -101,7 +108,9 @@ export default function UsageChart({ history, range, servers = null, server = 'a
   const top = view === 'busy' ? total : view === 'power' ? powerTop : 100;
   const busiest = readings.reduce((best, point) => (!best || point[view] > best[view] ? point : best), null);
   const quietest = readings.reduce((best, point) => (!best || point[view] < best[view] ? point : best), null);
-  const average = readings.length ? readings.reduce((sum, point) => sum + point[view], 0) / readings.length : 0;
+  const averageOf = (key) =>
+    readings.length ? readings.reduce((sum, point) => sum + point[key], 0) / readings.length : 0;
+  const average = averageOf(view);
   // The GPUs in use over the range, and how much of them computed.
   const heldHours = readings.reduce((sum, point) => sum + point.busy, 0);
   const utilization = heldHours ? readings.reduce((sum, point) => sum + point.utilized * point.busy, 0) / heldHours : 0;
@@ -109,25 +118,32 @@ export default function UsageChart({ history, range, servers = null, server = 'a
   const ticks = [0, 1, 2, 3, 4].map((step) => history.start + (span * step) / 4);
   const when = (timestamp) =>
     range === '1h' || range === '24h' ? formatAxisTime(timestamp, '24h') : formatFullTime(timestamp);
-  const noun = { busy: 'GPUs in use', memory: 'memory in use', power: 'drawn by the GPUs' }[view];
+  const noun = { busy: 'GPUs in use', memory: 'memory in use', power: 'drawn' }[view];
   // The curves are drawn as shares of the axis's top, so switching views glides
   // each point from its old height to its new one; they rise from the baseline
-  // when the chart opens, and the utilized line sinks away outside Compute.
+  // when the chart opens, and the softer line sinks away in Memory, without one.
+  const core = { busy: 'computingDrawn', power: 'gpuPowerDrawn' }[view];
   const mainShown = useMorphedSeries(
     points.map((point) => (point[`${view}Drawn`] == null ? null : point[`${view}Drawn`] / top)),
   );
   const coreShown = useMorphedSeries(
-    points.map((point) => (point.computingDrawn == null ? null : view === 'busy' ? point.computingDrawn / top : 0)),
+    points.map((point) => (point.computingDrawn == null ? null : core ? point[core] / top : 0)),
   );
   const drawn = points.map((point, index) => ({ ...point, mainShown: mainShown[index], coreShown: coreShown[index] }));
-  const coreVisible = view === 'busy' || coreShown.some((value) => value > 0.002);
+  const coreVisible = core || coreShown.some((value) => value > 0.002);
 
   const summary = readings.length ? (
     <>
+      {view === 'power' && readings.some((point) => point.estimated) && 'About '}
       <span className="text-inkwell">{format(view, average, total)}</span> {noun} on average
       {view === 'busy' && heldHours > 0 && (
         <>
           , <span className="text-inkwell">{Math.round(utilization * 100)}%</span> utilized
+        </>
+      )}
+      {view === 'power' && (
+        <>
+          , <span className="text-inkwell">{formatPower(averageOf('gpuPower'))}</span> by the GPUs
         </>
       )}
       {busiest && busiest[view] !== quietest[view] && (
@@ -169,7 +185,11 @@ export default function UsageChart({ history, range, servers = null, server = 'a
       {points.length < 2 ? (
         <p className="py-16 text-center text-sm text-data-grey">Not enough data for this period yet.</p>
       ) : (
-        <div className="h-[200px]" role="img" aria-label={`Line chart of ${noun} over time`}>
+        <div
+          className="h-[200px]"
+          role="img"
+          aria-label={`Line chart of ${view === 'power' ? 'the power ' : ''}${noun} over time`}
+        >
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={drawn} margin={{ top: 14, right: 28, bottom: 0, left: 0 }}>
               <defs>
@@ -226,7 +246,8 @@ export default function UsageChart({ history, range, servers = null, server = 'a
               />
               {/* The utilized share, the GPUs' worth computing, as a softer line
                   inside the fade with a denser fade below it: the rim between it
-                  and the line above is the GPUs held but idle. */}
+                  and the line above is the GPUs held but idle. For power, it is
+                  the GPUs' part, and the rim the rest of the servers. */}
               {coreVisible && (
                 <Area
                   type="monotone"

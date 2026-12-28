@@ -195,7 +195,8 @@ CREATE TABLE IF NOT EXISTS check_hour (
     PRIMARY KEY (bucket, host)
 ) WITHOUT ROWID;
 
--- Each host's CPU load and RAM in use (percent) summed over the bucket.
+-- Each host's CPU load and RAM in use (percent) summed over the bucket, and what
+-- the server drew beyond its GPUs (W) where it has a power reading of its own.
 CREATE TABLE IF NOT EXISTS system_minute (
     bucket INTEGER NOT NULL,
     host TEXT NOT NULL,
@@ -203,6 +204,8 @@ CREATE TABLE IF NOT EXISTS system_minute (
     cpu_count INTEGER NOT NULL,
     memory_percent_sum REAL NOT NULL,
     memory_count INTEGER NOT NULL,
+    rest_sum REAL NOT NULL DEFAULT 0,
+    rest_count INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (bucket, host)
 ) WITHOUT ROWID;
 
@@ -213,6 +216,8 @@ CREATE TABLE IF NOT EXISTS system_hour (
     cpu_count INTEGER NOT NULL,
     memory_percent_sum REAL NOT NULL,
     memory_count INTEGER NOT NULL,
+    rest_sum REAL NOT NULL DEFAULT 0,
+    rest_count INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (bucket, host)
 ) WITHOUT ROWID;
 
@@ -226,11 +231,14 @@ CREATE TABLE IF NOT EXISTS lifetime_gpu_time (
 
 -- The energy its GPUs have drawn, per server: a running total (joules, from
 -- their power at each sample over the time since the last) that the cleanup
--- never trims, for the electricity on the lab's milestone card.
+-- never trims, for the electricity on the lab's milestone card. The rest is what
+-- the server drew beyond them, over the time it had a power reading of its own.
 CREATE TABLE IF NOT EXISTS lifetime_energy (
     host TEXT PRIMARY KEY,
     joules REAL NOT NULL,
-    first_at INTEGER NOT NULL
+    first_at INTEGER NOT NULL,
+    rest_joules REAL NOT NULL DEFAULT 0,
+    rest_seconds INTEGER NOT NULL DEFAULT 0
 ) WITHOUT ROWID;
 
 -- The same running total per user, for each person's baker card.
@@ -323,14 +331,24 @@ ON CONFLICT (bucket, host, gpu_index) DO UPDATE SET
     power_count = power_count + excluded.power_count
 """
 
+# What each server draws beyond its GPUs, in tables that older databases have
+# without it.
+REST_COLUMNS = {
+    **{tier.system_table: ("rest_sum REAL", "rest_count INTEGER") for tier in TIERS},
+    "lifetime_energy": ("rest_joules REAL", "rest_seconds INTEGER"),
+}
+
 SYSTEM_UPSERT = """
-INSERT INTO {table} (bucket, host, cpu_sum, cpu_count, memory_percent_sum, memory_count)
-VALUES (?, ?, ?, ?, ?, ?)
+INSERT INTO {table} (
+    bucket, host, cpu_sum, cpu_count, memory_percent_sum, memory_count, rest_sum, rest_count
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (bucket, host) DO UPDATE SET
     cpu_sum = cpu_sum + excluded.cpu_sum,
     cpu_count = cpu_count + excluded.cpu_count,
     memory_percent_sum = memory_percent_sum + excluded.memory_percent_sum,
-    memory_count = memory_count + excluded.memory_count
+    memory_count = memory_count + excluded.memory_count,
+    rest_sum = rest_sum + excluded.rest_sum,
+    rest_count = rest_count + excluded.rest_count
 """
 
 CHECK_UPSERT = """
@@ -374,6 +392,57 @@ def _window(
         params.append(gpu_index)
     weight = f"MIN(1.0, (bucket + {tier.seconds} - {int(start)}) * 1.0 / {tier.seconds})"
     return " AND ".join(clauses), weight, params
+
+
+NO_REST: dict[str, Any] = {"rest_w": None, "estimated": {}}
+# What a server draws beyond its GPUs now is averaged over this long: its reading
+# can be a minute behind theirs, which change much faster than the rest.
+REST_NOW_SECONDS = 600
+
+
+def _rest_power(result: CollectionResult) -> float | None:
+    """What the server draws beyond its GPUs (W): its own reading less theirs.
+    None without either."""
+    gpus = [gpu.power_w for gpu in result.gpus if gpu.power_w is not None]
+    if not gpus or result.system is None or result.system.power_w is None:
+        return None
+    return result.system.power_w - sum(gpus)
+
+
+def _rest_of_servers(
+    connection: sqlite3.Connection,
+    tier: Tier,
+    start: int,
+    end: int,
+    host: str | None = None,
+    step: int | None = None,
+) -> dict[int, dict[str, Any]]:
+    """What the servers drew beyond their GPUs, by point of step seconds (all of
+    it as point 0 without one). rest_w is what was read, each server's averaged
+    over all its time and then added up; None if nothing was. estimated is the
+    share of each server's time without a reading, for the page to add its
+    estimate; servers read throughout are left out of it."""
+    where, weight, params = _window(tier, start, end, host)
+    rows = connection.execute(
+        f"""
+        SELECT {f"(bucket / {step}) * {step}" if step else 0} AS point,
+               host,
+               SUM({weight} * system.rest_sum / NULLIF(system.rest_count, 0)) / SUM({weight}) AS rest,
+               SUM({weight} * (COALESCE(system.rest_count, 0) = 0)) / SUM({weight}) AS estimated
+        FROM (SELECT DISTINCT bucket, host FROM {tier.gpu_table} WHERE {where} AND power_count > 0)
+        LEFT JOIN {tier.system_table} AS system USING (bucket, host)
+        GROUP BY point, host ORDER BY point, host
+        """,
+        params,
+    )
+    points: dict[int, dict[str, Any]] = {}
+    for row in rows:
+        point = points.setdefault(row["point"], {**NO_REST, "estimated": {}})
+        if row["rest"] is not None:
+            point["rest_w"] = round((point["rest_w"] or 0) + row["rest"], 1)
+        if round(row["estimated"], 3):
+            point["estimated"][row["host"]] = round(row["estimated"], 3)
+    return points
 
 
 def _segments(start: int, end: int, size: int) -> Iterable[tuple[int, float]]:
@@ -538,6 +607,7 @@ class Database:
                     "SELECT name FROM sqlite_master WHERE type = 'table'"
                 )
             }
+            self._add_rest_columns(connection)
             legacy = tables.intersection(LEGACY_TABLES)
             if legacy:
                 self._migrate_legacy(connection, legacy)
@@ -551,6 +621,16 @@ class Database:
                 connection.execute("VACUUM")
             finally:
                 connection.close()
+
+    @staticmethod
+    def _add_rest_columns(connection: sqlite3.Connection) -> None:
+        """What the servers draw beyond their GPUs, for a database from before
+        they had readings of their own: none so far."""
+        for table, columns in REST_COLUMNS.items():
+            present = {row["name"] for row in connection.execute(f"PRAGMA table_info({table})")}
+            for column in columns:
+                if column.split()[0] not in present:
+                    connection.execute(f"ALTER TABLE {table} ADD COLUMN {column} NOT NULL DEFAULT 0")
 
     def save(self, result: CollectionResult) -> None:
         self.save_many((result,))
@@ -659,16 +739,26 @@ class Database:
     @staticmethod
     def _add_energy(connection: sqlite3.Connection, result: CollectionResult, duration_seconds: int) -> None:
         """Add the energy the host's GPUs drew since the last sample, at the power
-        they read now, to its lifetime total."""
+        they read now, to its lifetime total, and the rest of the server's."""
         power = sum(gpu.power_w for gpu in result.gpus if gpu.power_w is not None)
         if duration_seconds <= 0 or power <= 0:
             return
+        rest = _rest_power(result)
         connection.execute(
             """
-            INSERT INTO lifetime_energy (host, joules, first_at) VALUES (?, ?, ?)
-            ON CONFLICT (host) DO UPDATE SET joules = joules + excluded.joules
+            INSERT INTO lifetime_energy (host, joules, first_at, rest_joules, rest_seconds) VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT (host) DO UPDATE SET
+                joules = joules + excluded.joules,
+                rest_joules = rest_joules + excluded.rest_joules,
+                rest_seconds = rest_seconds + excluded.rest_seconds
             """,
-            (result.host, power * duration_seconds, result.sampled_at - duration_seconds),
+            (
+                result.host,
+                power * duration_seconds,
+                result.sampled_at - duration_seconds,
+                (rest or 0.0) * duration_seconds,
+                0 if rest is None else duration_seconds,
+            ),
         )
 
     def _seed_energy(self, connection: sqlite3.Connection) -> None:
@@ -726,7 +816,7 @@ class Database:
         """All GPU time ever credited, in GPU-hours in total and per model; the
         lab's recent pace: GPU-hours a day over the last PACE_DAYS, or over the
         days since the first record if fewer; and the energy its GPUs have drawn,
-        with since when each server has been counted."""
+        with since when each server has been counted, and what was read of the rest."""
         now = int(time.time()) if now is None else now
         with self.connect() as connection:
             rows = connection.execute(
@@ -736,8 +826,12 @@ class Database:
                 "SELECT SUM(active_gpu_seconds) FROM user_hour WHERE bucket >= ? AND username != ?",
                 (now - PACE_DAYS * 86400, UNKNOWN_USER),
             ).fetchone()[0]
-            energy = connection.execute("SELECT SUM(joules), MIN(first_at) FROM lifetime_energy").fetchone()
-            energy_hosts = connection.execute("SELECT host, first_at FROM lifetime_energy ORDER BY host").fetchall()
+            energy = connection.execute(
+                "SELECT SUM(joules), MIN(first_at), SUM(rest_joules) FROM lifetime_energy"
+            ).fetchone()
+            energy_hosts = connection.execute(
+                "SELECT host, first_at, rest_seconds FROM lifetime_energy ORDER BY host"
+            ).fetchall()
         since =min((int(row["first_at"]) for row in rows), default=None)
         days = min(PACE_DAYS, (now - since) / 86400) if since is not None else 0
         return {
@@ -750,11 +844,16 @@ class Database:
             "energy_kwh": round(energy[0] / 3.6e6, 1) if energy[0] else None,
             "energy_since": energy[1],
             "energy_since_by_host": {row["host"]: row["first_at"] for row in energy_hosts},
+            # What the rest drew (kWh) over each server's hours with a reading of
+            # its own; the page estimates its other hours.
+            "rest_kwh": round((energy[2] or 0) / 3.6e6, 1),
+            "rest_hours_by_host": {row["host"]: round(row["rest_seconds"] / 3600, 1) for row in energy_hosts},
         }
 
     @staticmethod
     def _add_system_sums(connection: sqlite3.Connection, result: CollectionResult) -> None:
-        """The host's CPU load and share of RAM in use, into every tier's bucket."""
+        """The host's CPU load, share of RAM in use and draw beyond its GPUs, into
+        every tier's bucket."""
         system = result.system
         if system is None:
             return
@@ -764,7 +863,8 @@ class Database:
             if system.memory_used_mb is not None and system.memory_total_mb
             else None
         )
-        if cpu is None and memory is None:
+        rest = _rest_power(result)
+        if cpu is None and memory is None and rest is None:
             return
         for tier in TIERS:
             connection.execute(
@@ -776,6 +876,8 @@ class Database:
                     int(cpu is not None),
                     memory or 0.0,
                     int(memory is not None),
+                    rest or 0.0,
+                    int(rest is not None),
                 ),
             )
 
@@ -1344,6 +1446,7 @@ class Database:
                         if sample_count
                         else 0,
                         "gpu_count": gpu_count,
+                        **_rest_of_servers(connection, tier, start, now, host).get(0, NO_REST),
                         "observed_hours": round(observed_seconds / 3600, 2),
                     }
                 )
@@ -1702,12 +1805,22 @@ class Database:
             states = {
                 row["host"]: row for row in connection.execute("SELECT * FROM host_state")
             }
+            rest = {
+                row["host"]: round(row["watts"], 1)
+                for row in connection.execute(
+                    f"""
+                    SELECT host, SUM(rest_sum) / SUM(rest_count) AS watts FROM {MINUTE.system_table}
+                    WHERE bucket > ? AND rest_count > 0 GROUP BY host
+                    """,
+                    (now - REST_NOW_SECONDS,),
+                )
+            }
         host_items: list[dict[str, Any]] = []
         for host in hosts:
             state = states.get(host)
             if state is None:
                 host_items.append(
-                    {"name": host, "status": "unseen", "error": None, "system": None, "gpus": []}
+                    {"name": host, "status": "unseen", "error": None, "system": None, "rest_w": None, "gpus": []}
                 )
                 continue
 
@@ -1788,6 +1901,8 @@ class Database:
                     "duration_ms": state["duration_ms"],
                     "error": state["error"],
                     "system": snapshot.get("system"),
+                    # What it draws beyond its GPUs (W), None without readings.
+                    "rest_w": rest.get(host),
                     "gpus": gpu_items,
                 }
             )
@@ -1853,9 +1968,12 @@ class Database:
                 params,
             ).fetchall()
             # The servers' CPU load and RAM in use (percent) over the same
-            # points, for the CPU and RAM boxes' charts (not for one GPU).
+            # points, for the CPU and RAM boxes' charts, and what they drew beyond
+            # their GPUs (not for one GPU).
             system = {}
+            rest = {}
             if gpu_index is None:
+                rest = _rest_of_servers(connection, tier, start, end, host, step)
                 system_where, _, system_params = _window(tier, start, end, host)
                 system = {
                     row["point"]: row
@@ -1887,6 +2005,7 @@ class Database:
                 "power_w": round(row["power_w"], 2)
                 if row["power_w"] is not None
                 else None,
+                **rest.get(row["point"], NO_REST),
             }
             for row in rows
         ]

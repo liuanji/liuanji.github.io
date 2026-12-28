@@ -75,6 +75,10 @@ class Job:
     idle: bool = False
 
 
+# How long ago the servers' own power readings began; before, the page has only
+# its estimate to add to the GPUs' draw.
+POWER_READ_SECONDS = 2 * 86400
+
 # GPUs that report a thermal slowdown when they run hot, to show health problems.
 THROTTLED_GPUS = {("brezel", 5)}
 
@@ -89,6 +93,7 @@ class SimulatedHost:
         self.jobs: list[Job | None] = [None] * GPUS_PER_HOST
         self.next_pid = 4000
         self.down_until = 0
+        self.power_read_from = time.time() - POWER_READ_SECONDS
 
     def _maybe_start_jobs(self, now: int, seconds: int) -> None:
         daytime = 9 <= time.localtime(now).tm_hour < 23
@@ -235,6 +240,10 @@ class SimulatedHost:
                 cpu_sockets=2,
                 cpu_cores=self.cpu_count,
                 users=tuple(sorted(people.values(), key=lambda person: person["memory_mb"], reverse=True)),
+                # The fans and power supplies take more as the GPUs do.
+                power_w=round(950 + 1.12 * sum(gpu.power_w for gpu in gpus) + 9 * cpu_percent)
+                if now >= self.power_read_from
+                else None,
             ),
         )
 

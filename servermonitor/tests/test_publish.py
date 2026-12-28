@@ -111,7 +111,8 @@ class PublishTest(unittest.TestCase):
         # (With the servers' CPU load and RAM in use, for their boxes' charts.)
         points = build_files(self.settings, self.database, now=self.start + 60)["history-all-1h"]["points"]
 
-        # Power is the total: the two GPUs draw 200 W and 40 W.
+        # Power is the GPUs' total: the two draw 200 W and 40 W. The server has no
+        # reading of its own, so the page adds its estimate of the rest.
         self.assertEqual(
             points[0],
             {
@@ -123,8 +124,20 @@ class PublishTest(unittest.TestCase):
                 "ram_percent": 25.0,
                 "gpu_count": 2,
                 "power_w": 240,
+                "estimated": {"brezel": 1.0},
             },
         )
+
+    def test_a_servers_own_power_reading_needs_no_estimate(self) -> None:
+        system = SystemStat(12.5, 64, 2048, 8192, power_w=1500.4)
+        self.database.save(replace(successful_result(self.start + 120), system=system))
+
+        files = build_files(self.settings, self.database, now=self.start + 120)
+
+        point = files["history-all-1h"]["points"][-1]
+        self.assertEqual((point["power_w"], point["rest_w"]), (240, 1260))
+        self.assertNotIn("estimated", point)
+        self.assertEqual(files["overview"]["hosts"][0]["system"]["power_w"], 1500.4)
 
     def test_disks_list_users_by_owner_without_system_folders(self) -> None:
         usage = {

@@ -1,0 +1,25 @@
+# Once a minute, asks the server's management chip how much the whole machine
+# draws, and leaves the answer where the GPU monitor can read it (README.md).
+
+[Unit]
+Description=Read the whole server's power draw for the GPU dashboard
+
+[Service]
+# A finished reading replaces the last in one step, so none is ever half
+# written; a failed one leaves the last, whose age tells the monitor.
+ExecStart=/bin/sh -c 'while :; do timeout 20 /usr/bin/ipmitool dcmi power reading > /run/server-power/new && mv /run/server-power/new /run/server-power/reading; sleep 60; done'
+# Creates /run/server-power (in memory), readable by everyone, as the only
+# writable place; everything else is read-only to this service.
+RuntimeDirectory=server-power
+RuntimeDirectoryMode=0755
+UMask=0022
+Restart=always
+RestartSec=60
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

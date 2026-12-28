@@ -1,7 +1,15 @@
 import { HOST_STATUS } from '../shared/config';
 import { useEasedValue, useGrowingShare } from '../hooks/useGrowingShare';
 import { BoxTile } from '../shared/DetailBoxes';
-import { formatMemory, formatMemoryOf, formatPercent, formatPower, hasCurrentData, summarize } from '../shared/format';
+import {
+  formatMemory,
+  formatMemoryOf,
+  formatPercent,
+  formatPower,
+  hasCurrentData,
+  hostPower,
+  summarize,
+} from '../shared/format';
 import { MetricIcon } from './MetricIcons';
 import { TREND_METRICS } from './PeriodTrends';
 
@@ -9,7 +17,8 @@ function sumOf(gpus, key) {
   return gpus.reduce((total, gpu) => total + (Number(gpu[key]) || 0), 0);
 }
 
-// One server's or one GPU's share and reading for a metric.
+// One server's or one GPU's share and reading for a metric, with the parts its
+// bar is split into, if any.
 const READINGS = {
   busy: {
     server: (gpus) => {
@@ -40,12 +49,18 @@ const READINGS = {
     }),
   },
   power: {
-    server: (gpus) => {
-      const power = sumOf(gpus, 'power_w');
+    // The whole server, its GPUs' part first; its bar would be full with every
+    // GPU at its limit and all the others as now.
+    server: (gpus, host) => {
+      const { gpus: drawn, others, estimated } = hostPower(host);
       const limit = sumOf(gpus, 'power_limit_w');
       return {
-        share: limit ? power / limit : 0,
-        value: limit ? `${formatPower(power)} of ${formatPower(limit)}` : formatPower(power),
+        share: limit ? (drawn + others) / (limit + others) : 0,
+        value: formatPower(drawn + others),
+        parts: [
+          { label: 'GPUs', value: formatPower(drawn), part: drawn / (drawn + others || 1) },
+          { label: 'others', value: `${estimated ? 'about ' : ''}${formatPower(others)}` },
+        ],
       };
     },
     gpu: (gpu) => ({
@@ -75,15 +90,53 @@ function breakdownRows(key, hosts, now) {
     if (!hasCurrentData(host, now) || !host.gpus.length) {
       return { name: host.name, dot: status.color, share: 0, value: 'no recent data', dim: true };
     }
-    return { name: host.name, dot: status.color, ...READINGS[key].server(host.gpus) };
+    return { name: host.name, dot: status.color, ...READINGS[key].server(host.gpus, host) };
   });
 }
 
+// The lighter tone of a bar's second part (as hex opacity).
+const SECOND_TONE = '80';
+
 // A row's bar, growing from empty as the box opens and gliding to each new
-// reading.
-function GrowingBar({ share, color }) {
+// reading. One in two parts has its first (a share of the bar) in the metric's
+// colour and the second in a lighter tone of it.
+function GrowingBar({ share, color, part = 1 }) {
   const shown = useGrowingShare(share);
-  return <span className="block h-full rounded-full" style={{ width: `${shown * 100}%`, backgroundColor: color }} />;
+  const first = useGrowingShare(share * part);
+  if (part === 1) {
+    return <span className="block h-full rounded-full" style={{ width: `${shown * 100}%`, backgroundColor: color }} />;
+  }
+  return (
+    <span className="flex h-full gap-0.5">
+      <span style={{ width: `${first * 100}%`, backgroundColor: color }} />
+      <span
+        className="rounded-r-full"
+        style={{ width: `${(shown - first) * 100}%`, backgroundColor: `${color}${SECOND_TONE}` }}
+      />
+    </span>
+  );
+}
+
+// What the parts of a row's bar are, shown above the row while the mouse is on
+// it or once it is tapped. A phone's narrow bar leaves it the width of the row.
+function PartsNote({ parts, color }) {
+  return (
+    <span
+      className="pointer-events-none invisible absolute bottom-full right-0 z-10 mb-3 flex gap-3 whitespace-nowrap rounded-lg border border-border-light bg-white/95 px-2.5 py-1 font-mono text-[11px] leading-5 opacity-0 shadow-md transition-[opacity,visibility] duration-150 group-hover/row:visible group-hover/row:opacity-100 group-focus/row:visible group-focus/row:opacity-100 max-sm:mb-px"
+      aria-hidden="true"
+    >
+      {parts.map((item, index) => (
+        <span key={item.label} className="flex items-center gap-1.5">
+          <span
+            className="h-0.5 w-2.5 rounded-full"
+            style={{ backgroundColor: index ? `${color}${SECOND_TONE}` : color }}
+          />
+          <span className="tabular-nums text-inkwell">{item.value}</span>
+          <span className="text-data-grey">{item.label}</span>
+        </span>
+      ))}
+    </span>
+  );
 }
 
 function BreakdownDetails({ metricKey, hosts, now, summary, share }) {
@@ -109,12 +162,15 @@ function BreakdownDetails({ metricKey, hosts, now, summary, share }) {
       </div>
       {/* One grid for every row, so the values column is as wide as its longest
           value and the bars take the rest; each row shares its columns and
-          picks up a light grey box under the mouse. */}
+          picks up a light grey box under the mouse. A tap may not count as
+          the mouse being there, so it focuses a row that has a note. */}
       <ul className="-mx-2 mt-3 grid grid-cols-[6rem_minmax(0,1fr)_auto] gap-x-4 gap-y-0.5">
         {rows.map((row) => (
           <li
             key={row.name}
-            className="col-span-3 grid grid-cols-subgrid items-center rounded-lg px-2 py-1.5 transition-colors hover:bg-[#F2F4F7]"
+            className="group/row col-span-3 grid grid-cols-subgrid items-center rounded-lg px-2 py-1.5 transition-colors hover:bg-[#F2F4F7] focus:bg-[#F2F4F7] max-sm:relative"
+            tabIndex={row.parts && -1}
+            onPointerLeave={(event) => event.currentTarget.blur()}
           >
             <span
               className={`flex min-w-0 items-center gap-2 font-mono text-xs text-inkwell ${row.dim ? 'opacity-50' : ''}`}
@@ -126,16 +182,22 @@ function BreakdownDetails({ metricKey, hosts, now, summary, share }) {
               />
               <span className="truncate">{row.name}</span>
             </span>
-            <span
-              className={`h-1.5 overflow-hidden rounded-full ${row.dim ? 'opacity-50' : ''}`}
-              style={{ backgroundColor: `${metric.color}1F` }}
-            >
-              <GrowingBar share={row.share} color={metric.color} />
+            <span className={`sm:relative ${row.dim ? 'opacity-50' : ''}`}>
+              <span
+                className="block h-1.5 overflow-hidden rounded-full"
+                style={{ backgroundColor: `${metric.color}1F` }}
+              >
+                <GrowingBar share={row.share} color={metric.color} part={row.parts?.[0].part} />
+              </span>
+              {row.parts && <PartsNote parts={row.parts} color={metric.color} />}
             </span>
             <span
               className={`max-w-[11rem] truncate text-right font-mono text-xs tabular-nums text-inkwell ${row.dim ? 'opacity-50' : ''}`}
             >
               {row.value}
+              {row.parts && (
+                <span className="sr-only">: {row.parts.map((item) => `${item.value} ${item.label}`).join(', ')}</span>
+              )}
             </span>
           </li>
         ))}
@@ -150,7 +212,8 @@ export default function LiveTiles({ hosts, allHosts, now }) {
   const summary = summarize(hosts, now);
   const idle = summary.gpusTotal - summary.gpusBusy;
   const memoryShare = summary.memoryTotalMb ? (summary.memoryUsedMb / summary.memoryTotalMb) * 100 : 0;
-  // Draw is measured against the power limits of the GPUs in the totals.
+  // The power icon shows how hard the GPUs work: their own draw, against the
+  // limits of those in the totals.
   const powerLimit = hosts
     .filter((host) => hasCurrentData(host, now))
     .reduce((total, host) => total + sumOf(host.gpus, 'power_limit_w'), 0);
@@ -194,9 +257,9 @@ export default function LiveTiles({ hosts, allHosts, now }) {
     {
       key: 'power',
       value: formatPower(shown.power),
-      caption: 'Current total draw',
-      summary: `${formatPower(summary.powerW)} drawn in total`,
-      share: powerLimit ? summary.powerW / powerLimit : 0,
+      caption: summary.powerEstimated ? 'Estimated total draw' : 'Current total draw',
+      summary: `${summary.powerEstimated ? 'about ' : ''}${formatPower(summary.powerW)} in total`,
+      share: powerLimit ? summary.gpuPowerW / powerLimit : 0,
     },
   ];
   return (

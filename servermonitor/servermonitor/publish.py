@@ -32,9 +32,11 @@ HISTORY_FIELDS = ("utilization", "memory_percent", "gpus_in_use")
 
 def public_history(points: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Only what the trend chart, the period tiles' trends and the CPU and RAM
-    boxes' charts draw, to one decimal. Power is the total draw, like the GPU
-    power tile: the average per GPU reading times the GPUs in the point. CPU
-    and RAM are the servers' load and share in use (None without readings)."""
+    boxes' charts draw, to one decimal. Power is the GPUs' total draw: the
+    average per GPU reading times the GPUs in the point. With it, where there is
+    any, goes what was read of the servers' draw beyond their GPUs, and the
+    servers whose rest the page has to estimate (see database._rest_of_servers).
+    CPU and RAM are the servers' load and share in use (None without readings)."""
     return [
         {
             "timestamp": point["timestamp"],
@@ -47,6 +49,8 @@ def public_history(points: list[dict[str, Any]]) -> list[dict[str, Any]]:
             "power_w": None
             if point.get("power_w") is None
             else round(point["power_w"] * point["gpu_count"]),
+            **({} if point["rest_w"] is None else {"rest_w": round(point["rest_w"])}),
+            **({"estimated": point["estimated"]} if point["estimated"] else {}),
         }
         for point in points
     ]

@@ -117,6 +117,8 @@ class DatabaseTest(unittest.TestCase):
         self.assertEqual(all_period["gpu_count"], 4)
         self.assertEqual(all_period["average_busy_gpus"], 2)
         self.assertEqual(all_period["average_power_w"], 480)
+        self.assertIsNone(all_period["rest_w"])
+        self.assertEqual(all_period["estimated"], {"brezel": 1, "toast": 1})
 
         users = self.database.user_summary(start, start + 3600, "brezel")
         self.assertEqual([user["username"] for user in users], ["alice", "bob"])
@@ -439,6 +441,20 @@ class DatabaseTest(unittest.TestCase):
         self.assertEqual(lifetime["energy_since"], start)
         self.assertEqual(lifetime["energy_since_by_host"], {"brezel": start, "toast": start + 86400})
 
+    def test_lifetime_energy_counts_the_rest_of_a_server_while_it_is_read(self) -> None:
+        start = 1_700_000_000
+        # Three intervals of two minutes; readings begin with the second.
+        for minutes, power in ((0, None), (2, None), (4, 18_240), (6, 36_240)):
+            system = SystemStat(5.0, 64, 1000, 8000, power_w=power)
+            self.database.save(replace(successful_result(start + minutes * 60), system=system))
+
+        lifetime = self.database.lifetime(start + 360)
+
+        # The GPUs draw 240 W throughout; the rest 18 and 36 kW for two minutes each.
+        self.assertEqual(lifetime["energy_kwh"], round(240 * 360 / 3.6e6, 1))
+        self.assertEqual(lifetime["rest_kwh"], round((18_000 + 36_000) * 120 / 3.6e6, 1))
+        self.assertEqual(lifetime["rest_hours_by_host"], {"brezel": round(240 / 3600, 1)})
+
     def test_lifetime_energy_is_seeded_once_from_hourly_sums(self) -> None:
         start = 1_700_000_000
         for offset in (0, 60, 120):
@@ -597,6 +613,103 @@ class DatabaseTest(unittest.TestCase):
         overview = self.database.overview(["croissant"], 180, now=timestamp)
 
         self.assertTrue(overview["hosts"][0]["gpus"][0]["busy"])
+
+    def test_servers_draw_beyond_their_gpus_is_read_where_it_can_be(self) -> None:
+        start = 1_700_000_040
+        # Brezel's readings begin in the second minute; toast, which misses the
+        # third, has none. Each one's GPUs draw 240 W.
+        for minute, power in enumerate((None, 900, 1000)):
+            system = SystemStat(5.0, 64, 1000, 8000, power_w=power)
+            self.database.save(replace(successful_result(start + minute * 60), system=system))
+            if minute < 2:
+                self.database.save(successful_result(start + minute * 60, "toast"))
+
+        def drawn(points: list[dict]) -> list[tuple]:
+            return [(point["rest_w"], point["estimated"]) for point in points]
+
+        self.assertEqual(
+            drawn(self.database.history(start, start + 180, "brezel")),
+            [(None, {"brezel": 1}), (660, {}), (760, {})],
+        )
+        self.assertEqual(
+            drawn(self.database.history(start, start + 180)),
+            [(None, {"brezel": 1, "toast": 1}), (660, {"toast": 1}), (760, {})],
+        )
+        # A single GPU has no rest of a server.
+        self.assertEqual(drawn(self.database.history(start, start + 180, "brezel", 0))[1], (None, {}))
+
+        # Over a period, what was read averaged over all the server's time, and the
+        # share of that time to estimate.
+        periods = [("1h", 3600)]
+        self.assertEqual(
+            drawn(self.database.period_summaries(periods, now=start + 180)),
+            [(473.3, {"brezel": 0.333, "toast": 1})],
+        )
+        self.assertEqual(
+            drawn(self.database.period_summaries(periods, now=start - 86400)), [(None, {})]
+        )
+        # By the hour, a reading in part of it stands for all of it.
+        hours = self.database.history(start - 7 * 86400, start + 180, "brezel")
+        self.assertEqual(drawn(hours), [(710, {})])
+
+    def test_overview_averages_the_draw_beyond_the_gpus_over_the_last_minutes(self) -> None:
+        start = 1_700_000_040
+        # Brezel's GPUs draw 240 W throughout; toast has no readings of its own.
+        for minute, power in enumerate((5240, 900, None, 1000)):
+            system = SystemStat(5.0, 64, 1000, 8000, power_w=power)
+            self.database.save(replace(successful_result(start + minute * 60), system=system))
+        self.database.save(successful_result(start + 180, "toast"))
+
+        def rest(now: int) -> list[float | None]:
+            return [host["rest_w"] for host in self.database.overview(("brezel", "toast", "new"), 90, now=now)["hosts"]]
+
+        self.assertEqual(rest(start + 180), [round((5000 + 660 + 760) / 3, 1), None, None])
+        # Ten minutes on from the first, only the later ones count, and then none.
+        self.assertEqual(rest(start + 600), [round((660 + 760) / 2, 1), None, None])
+        self.assertEqual(rest(start + 180 + 600), [None, None, None])
+
+    def test_servers_draw_beyond_their_gpus_needs_both_readings(self) -> None:
+        start = 1_700_000_040
+        system = SystemStat(5.0, 64, 1000, 8000, power_w=900)
+        result = successful_result(start)
+        silent = tuple(replace(gpu, power_w=None) for gpu in result.gpus)
+        self.database.save(replace(result, system=system, gpus=silent))
+
+        [point] = self.database.history(start, start + 60, "brezel")
+
+        self.assertEqual((point["power_w"], point["rest_w"], point["estimated"]), (None, None, {}))
+        self.assertEqual(point["cpu_percent"], 5)
+
+    def test_an_older_database_gains_the_power_readings(self) -> None:
+        start = 1_700_000_040
+        with self.database.connect() as connection:
+            connection.execute("DROP TABLE lifetime_energy")
+            connection.execute(
+                "CREATE TABLE lifetime_energy (host TEXT PRIMARY KEY, joules REAL NOT NULL,"
+                " first_at INTEGER NOT NULL) WITHOUT ROWID"
+            )
+            connection.execute("INSERT INTO lifetime_energy VALUES ('brezel', 7200000, ?)", (start - 60,))
+            for table in ("system_minute", "system_hour"):
+                connection.execute(f"DROP TABLE {table}")
+                connection.execute(
+                    f"CREATE TABLE {table} (bucket INTEGER NOT NULL, host TEXT NOT NULL, cpu_sum REAL NOT NULL,"
+                    " cpu_count INTEGER NOT NULL, memory_percent_sum REAL NOT NULL, memory_count INTEGER NOT NULL,"
+                    " PRIMARY KEY (bucket, host)) WITHOUT ROWID"
+                )
+                connection.execute(f"INSERT INTO {table} VALUES (?, 'brezel', 5, 1, 12.5, 1)", (start - 60,))
+
+        self.database.initialize()
+        self.database.initialize()  # Again, as at every start.
+
+        for minute, power in ((-1, None), (0, 900)):
+            system = SystemStat(5.0, 64, 1000, 8000, power_w=power)
+            self.database.save(replace(successful_result(start + minute * 60), system=system))
+        points = self.database.history(start - 60, start + 60, "brezel")
+        self.assertEqual([point["rest_w"] for point in points], [None, 660])
+        self.assertEqual([point["estimated"] for point in points], [{"brezel": 1}, {}])
+        self.assertEqual([point["cpu_percent"] for point in points], [5, 5])
+        lifetime = self.database.lifetime(start)
+        self.assertEqual((lifetime["energy_kwh"], lifetime["rest_kwh"]), (2.0, 0.0))
 
     def test_history_and_failed_run_keep_last_good_data(self) -> None:
         start = 1_700_000_000

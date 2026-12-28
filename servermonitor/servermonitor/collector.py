@@ -7,6 +7,7 @@ import re
 import subprocess
 import time
 from dataclasses import dataclass, replace
+from typing import Any
 
 
 # The owner of a GPU process that ps could not name, usually because it exited
@@ -19,11 +20,17 @@ USER_MARKER = "__SERVERMONITOR_USERS__"
 SYSTEM_MARKER = "__SERVERMONITOR_SYSTEM__"
 HEALTH_MARKER = "__SERVERMONITOR_HEALTH__"
 PEOPLE_MARKER = "__SERVERMONITOR_PEOPLE__"
+POWER_MARKER = "__SERVERMONITOR_POWER__"
 ACCOUNT_MARKER = "__SERVERMONITOR_ACCOUNTS__"
 USAGE_MARKER = "__SERVERMONITOR_USAGE__"
 # Written every 2 hours by root's scratch-usage service (deploy/scratch-usage):
 # how much each top-level folder of the scratch disks uses.
 USAGE_PATH = "/var/lib/scratch-usage/usage.json"
+# Written every minute by root's server-power service (deploy/server-power): the
+# whole server's draw as its management chip measures it. One older than this
+# many seconds is left out: the service has stopped, or the chip gives no answer.
+POWER_PATH = "/run/server-power/reading"
+POWER_MAX_AGE_SECONDS = 300
 
 # Every /scratch* mount, in bytes; a host without one reports no disks. timeout
 # stops a hung mount from stalling the check. The same slow check lists the
@@ -62,7 +69,8 @@ PEOPLE_AWK = (
 # the GPU queries and again at least a second later, so CPU load is measured
 # over that span, plus memory and swap from /proc/meminfo, the CPU count, the
 # load averages, the uptime, the CPU model and how many sockets and physical
-# cores carry those CPUs (nproc counts hyper-threads).
+# cores carry those CPUs (nproc counts hyper-threads). The power section is the
+# whole server's draw with its age in seconds, on servers that have the service.
 COLLECT_SCRIPT = f"""\
 set -eu
 export LC_ALL=C
@@ -96,6 +104,11 @@ printf 'uptime %s\\n' "$(cut -d ' ' -f 1 /proc/uptime 2>/dev/null)"
 grep -m 1 '^model name' /proc/cpuinfo 2>/dev/null || true
 printf 'sockets %s\\n' "$(grep '^physical id' /proc/cpuinfo 2>/dev/null | sort -u | wc -l)"
 printf 'cores %s\\n' "$(awk -F: '/^physical id/ {{p = $2}} /^core id/ {{print p "/" $2}}' /proc/cpuinfo 2>/dev/null | sort -u | wc -l)"
+printf '%s\\n' '{POWER_MARKER}'
+if [ -r {POWER_PATH} ]; then
+    printf 'age %s\\n' "$(( $(date +%s) - $(stat -c %Y {POWER_PATH} 2>/dev/null || echo 0) ))"
+    cat {POWER_PATH} 2>/dev/null || true
+fi
 """
 
 
@@ -150,6 +163,9 @@ class SystemStat:
     # Each user's CPU (percent of one core) and resident memory, as
     # {"user", "cpu_percent", "memory_mb"}; None when it could not be measured.
     users: tuple[dict, ...] | None = None
+    # What the whole server draws, GPUs and all (W); None without a recent
+    # reading from its server-power service.
+    power_w: float | None = None
 
 
 @dataclass(frozen=True)
@@ -203,6 +219,7 @@ def _sections(output: str) -> dict[str, list[str]]:
         HEALTH_MARKER: [],
         PEOPLE_MARKER: [],
         SYSTEM_MARKER: [],
+        POWER_MARKER: [],
     }
     current: str | None = None
     for raw_line in output.splitlines():
@@ -308,6 +325,19 @@ def _health(lines: list[str]) -> dict[int, dict]:
     return health
 
 
+def _server_power(lines: list[str]) -> float | None:
+    """What the whole server draws (W), from ipmitool's "dcmi power reading": the
+    reading of the moment, since the chips differ in what their averages cover
+    (croissant's the minute before, brezel's all the time since it was last
+    reset). None without a recent reading."""
+    text = "\n".join(lines)
+    age = re.search(r"^age (-?\d+)$", text, re.MULTILINE)
+    watts = re.search(r"Instantaneous power reading: *(\d+) Watts", text)
+    if age is None or int(age[1]) > POWER_MAX_AGE_SECONDS or watts is None or "deactivated" in text:
+        return None
+    return float(watts[1]) or None
+
+
 def _people(lines: list[str]) -> tuple[dict, ...] | None:
     """Per-user CPU and memory, largest memory first; None without any."""
     users = []
@@ -390,12 +420,17 @@ def parse_collector_output(host: str, output: str, sampled_at: int, duration_ms:
         success=True,
         gpus=tuple(sorted(gpus, key=lambda gpu: gpu.index)),
         processes=tuple(processes),
-        system=_with_people(_system(sections[SYSTEM_MARKER]), _people(sections[PEOPLE_MARKER])),
+        system=_with_extras(
+            _system(sections[SYSTEM_MARKER]),
+            users=_people(sections[PEOPLE_MARKER]),
+            power_w=_server_power(sections[POWER_MARKER]),
+        ),
     )
 
 
-def _with_people(system: SystemStat | None, people: tuple[dict, ...] | None) -> SystemStat | None:
-    return replace(system, users=people) if system is not None and people else system
+def _with_extras(system: SystemStat | None, **extras: Any) -> SystemStat | None:
+    """The system readings with those from their own sections, where there are any."""
+    return None if system is None else replace(system, **extras)
 
 
 def parse_df_output(output: str) -> tuple[DiskStat, ...]:

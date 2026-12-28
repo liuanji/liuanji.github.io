@@ -2,7 +2,14 @@ import { useMemo } from 'react';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { SERIES } from '../shared/config';
 import { BoxTile } from '../shared/DetailBoxes';
-import { breakAtGaps, formatAxisTime, formatFullTime, formatPercent, formatPower } from '../shared/format';
+import {
+  breakAtGaps,
+  formatAxisTime,
+  formatFullTime,
+  formatPercent,
+  formatPower,
+  serverPowerW,
+} from '../shared/format';
 import { MetricIcon } from './MetricIcons';
 import { useMorphedSeries } from '../hooks/useGrowingShare';
 
@@ -44,9 +51,9 @@ export const TREND_METRICS = {
   },
   power: {
     key: 'power',
-    label: 'GPU power',
+    label: 'Server power',
     color: '#8B80C9',
-    read: (point) => point.power_w,
+    read: serverPowerW,
     format: formatPower,
     axis: (value) => (value ? `${value / 1000} kW` : '0'),
     top: powerTop,

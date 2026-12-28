@@ -178,6 +178,37 @@ class CollectorParserTest(unittest.TestCase):
         self.assertIsNone(system.swap_total_mb)
         self.assertIsNone(system.cpu_sockets)
 
+    def test_reads_the_whole_servers_draw(self) -> None:
+        # As ipmitool prints it, the sampling period on the timestamp's line and all.
+        reading = (
+            "\n    Instantaneous power reading:                  2962 Watts\n"
+            "    Minimum during sampling period:               2761 Watts\n"
+            "    Maximum during sampling period:               3928 Watts\n"
+            "    Average power reading over sample period:     3267 Watts\n"
+            "    IPMI timestamp:                           12/28/2026 01:34:05 PM +08"
+            "    Sampling period:                          00000060 Seconds.\n"
+            "    Power reading state is:                   activated\n\n"
+        )
+        system = (
+            "__SERVERMONITOR_SYSTEM__\n"
+            "cpu  1000 0 1000 7000 1000 0 0 0 0 0\n"
+            "cpu  1300 0 1200 7400 1100 0 0 0 0 0\n"
+        )
+
+        def power(section: str) -> float | None:
+            output = SAMPLE_OUTPUT + system + section
+            return parse_collector_output("toast", output, 1_700_000_000, 123).system.power_w
+
+        fresh = "__SERVERMONITOR_POWER__\nage 42\n"
+        self.assertEqual(power(fresh + reading), 2962)
+        # None without the service, after it stopped, or with nothing measured.
+        self.assertIsNone(power(""))
+        self.assertIsNone(power("__SERVERMONITOR_POWER__\n"))
+        self.assertIsNone(power("__SERVERMONITOR_POWER__\nage 301\n" + reading))
+        self.assertIsNone(power(fresh + reading.replace("activated", "deactivated")))
+        self.assertIsNone(power(fresh + reading.replace("2962 Watts", "0 Watts")))
+        self.assertIsNone(power(fresh))
+
     def test_system_is_optional(self) -> None:
         self.assertIsNone(parse_collector_output("brezel", SAMPLE_OUTPUT, 1, 1).system)
         partial = SAMPLE_OUTPUT + "__SERVERMONITOR_SYSTEM__\n\ncpu  1 2 3 4 5 6 7 8 0 0\n"
