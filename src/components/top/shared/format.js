@@ -70,6 +70,13 @@ export function userColor(username) {
   return toneCache.get(key);
 }
 
+// A colour part of the way (amount, 0 to 1) from one hex colour to another.
+export function mixColor(from, to, amount) {
+  const channels = (hex) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
+  const [a, b] = [channels(from), channels(to)];
+  return `rgb(${a.map((value, index) => Math.round(value + (b[index] - value) * amount)).join(',')})`;
+}
+
 // "128 cores · 256 threads", or "128 cores" without hyper-threading. Older data
 // only knows the thread count (nproc), so says just that.
 export function formatCpuCount(system) {

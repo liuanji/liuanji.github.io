@@ -100,8 +100,7 @@ export const POWER_ICON_RANGE = { from: 0.7, to: 1 };
 // power key's end state: a quiet sign it is working flat out, not a warning.
 export const POWER_SPARKLE_SHARE = 0.85;
 // The overview's power icon fills in as the GPUs' total draw rises, full at
-// this share of their total power limit (a busy lab rarely draws more), where
-// it turns into the tiles' sparkling bolt.
+// this share of their total power limit; past it, it sparkles and warms.
 export const POWER_ICON_FULL_SHARE = 0.4;
 
 // A server's RAM as a share of its total; jobs get killed when it runs out.

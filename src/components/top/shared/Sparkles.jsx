@@ -20,26 +20,28 @@ export function sparklePath(x, y, r) {
 // two keep step. A new key restarts the blink's animation.
 const BLINK_WAIT_MS = [1500, 6000];
 
-export function Sparkle({ sparkle: [x, y, r], index }) {
+// The first sparkle twists in after `wait` seconds, by default once a tile's
+// bolt has filled, and the others follow it one by one.
+export function Sparkle({ sparkle: [x, y, r], index, wait = 0.9 }) {
   const [blinks, setBlinks] = useState(0);
   useEffect(() => {
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined;
     let timer;
-    const wait = () => {
+    const blinkLater = () => {
       timer = setTimeout(
         () => {
           setBlinks((count) => count + 1);
-          wait();
+          blinkLater();
         },
         BLINK_WAIT_MS[0] + Math.random() * (BLINK_WAIT_MS[1] - BLINK_WAIT_MS[0]),
       );
     };
-    wait();
+    blinkLater();
     return () => clearTimeout(timer);
   }, []);
   const box = { transformBox: 'fill-box', transformOrigin: 'center' };
   return (
-    <g className="motion-safe:animate-sparkle-in" style={{ ...box, animationDelay: `${0.9 + index * 0.14}s` }}>
+    <g className="motion-safe:animate-sparkle-in" style={{ ...box, animationDelay: `${wait + index * 0.14}s` }}>
       <path
         key={blinks}
         d={sparklePath(x, y, r)}

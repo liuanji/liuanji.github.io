@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import { useGrowingShare } from '../hooks/useGrowingShare';
 import { POWER_ICON_FULL_SHARE } from '../shared/config';
-import { heatColor } from '../shared/DetailBoxes';
+import { mixColor } from '../shared/format';
 import { BOLT_WITH_SPARKLES, KEY_SPARKLES, Sparkle } from '../shared/Sparkles';
 
 // Small icons that show their tile's reading, drawn like stroke icons on a 24
@@ -101,45 +101,51 @@ function StickIcon({ share, color }) {
   );
 }
 
-const BOLT =
-  'M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z';
+// The bolt's fill past the full mark: from the metric's own colour through a
+// dusty rose, at ROSE_AT of the way, to the hot red of the tiles' bolts.
+const ROSE = '#CC8492';
+const ROSE_AT = 0.4;
+const HOT = '#B13939';
+
+function warmFill(color, warmth) {
+  return warmth < ROSE_AT
+    ? mixColor(color, ROSE, warmth / ROSE_AT)
+    : mixColor(ROSE, HOT, (warmth - ROSE_AT) / (1 - ROSE_AT));
+}
+
+// How far past the full mark (as a share of the power limit) the sparkles
+// reach their full size, so they come and go with the draw instead of popping.
+const SPARKLES_GROWN = 0.03;
 
 // A lightning bolt that fills from the bottom up, full at
-// POWER_ICON_FULL_SHARE of the power limit; from there on it is a GPU tile's
-// bolt, solid, with its sparkles twinkling round it, its fill warming through
-// the tiles' heat colours (amber to the hot red) as the draw climbs on to the
-// whole limit.
+// POWER_ICON_FULL_SHARE of the power limit. From there on it sparkles, as a GPU
+// tile's bolt does, and its fill warms as the draw climbs on to the whole
+// limit. It is one drawing all the way, so a rising reading never jumps. The
+// level is a clipped rectangle: WebKit can crash on a gradient that changes
+// every frame.
 function BoltIcon({ share, color }) {
   const id = useId();
-  const value = clamp(share / POWER_ICON_FULL_SHARE);
-  if (value >= 1) {
-    const warmth = clamp((share - POWER_ICON_FULL_SHARE) / (1 - POWER_ICON_FULL_SHARE));
-    return (
-      <g style={{ color }}>
-        {KEY_SPARKLES.map((sparkle, index) => (
-          <Sparkle key={index} sparkle={sparkle} index={index} />
-        ))}
-        <path
-          d={BOLT_WITH_SPARKLES}
-          fill={heatColor(warmth)}
-          stroke="currentColor"
-          strokeWidth="1.6"
-          strokeLinejoin="round"
-          style={{ transition: 'fill 900ms ease-in-out' }}
-        />
-      </g>
-    );
-  }
+  const level = clamp(share / POWER_ICON_FULL_SHARE);
+  const beyond = share - POWER_ICON_FULL_SHARE;
+  const fill = warmFill(color, clamp(beyond / (1 - POWER_ICON_FULL_SHARE)));
+  const grown = clamp(beyond / SPARKLES_GROWN);
   return (
-    <>
-      <defs>
-        <linearGradient id={id} x1="0" y1="1" x2="0" y2="0">
-          <stop offset={value} stopColor={color} stopOpacity="0.9" />
-          <stop offset={value} stopColor={color} stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <path d={BOLT} fill={`url(#${id})`} stroke={color} strokeWidth="1.8" strokeLinejoin="round" />
-    </>
+    <g style={{ color }}>
+      <clipPath id={id}>
+        <path d={BOLT_WITH_SPARKLES} />
+      </clipPath>
+      {grown > 0 &&
+        KEY_SPARKLES.map((sparkle, index) => {
+          const [x, y] = sparkle;
+          return (
+            <g key={index} transform={`translate(${x} ${y}) scale(${grown}) translate(${-x} ${-y})`}>
+              <Sparkle sparkle={sparkle} index={index} wait={0} />
+            </g>
+          );
+        })}
+      <rect x="2" y={22 - 20 * level} width="20" height={20 * level} fill={fill} opacity="0.9" clipPath={`url(#${id})`} />
+      <path d={BOLT_WITH_SPARKLES} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+    </g>
   );
 }
 

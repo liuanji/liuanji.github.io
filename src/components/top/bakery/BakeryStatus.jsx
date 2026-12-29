@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { GLYPH } from '../shared/DetailBoxes';
 import { HOST_STATUS } from '../shared/config';
 import { bakeryStateLine, pastryLine } from '../shared/easterEggs';
-import { formatAgo, formatFullTime } from '../shared/format';
+import { formatAgo, formatFullTime, mixColor } from '../shared/format';
 import { PASTRIES, RAW_COLORS } from './pastries';
 
 // The bakery behind the page's "Live" dot, in three states: live, with the
@@ -61,12 +61,6 @@ export function Pastry({ pastry, doneness = 1 }) {
       </g>
     </>
   );
-}
-
-function mixColor(from, to, amount) {
-  const channels = (hex) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
-  const [a, b] = [channels(from), channels(to)];
-  return `rgb(${a.map((value, index) => Math.round(value + (b[index] - value) * amount)).join(',')})`;
 }
 
 function OvenScene({ state, pastry, leaving, bake, on, doneness, rattle, ring, hot, press }) {
