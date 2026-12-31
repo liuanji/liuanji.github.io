@@ -245,7 +245,7 @@ export function Vignette({ moment, ghost = false }) {
             {/* Drawn facing left; mirrored about its feet to face right. */}
             <g transform={facing > 0 ? 'translate(120 0) scale(-1 1)' : undefined}>
               <OutfitContext.Provider value={moment.outfit ?? null}>
-                <Pose mood={mood} />
+                <Pose mood={mood} t={moment.t} />
               </OutfitContext.Provider>
             </g>
           </g>

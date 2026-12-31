@@ -28,7 +28,7 @@ reserved again, so each reserve or release is a single D1 row write. The page
 reads them from the overview it already polls, so they add no requests.
 
 **Scrapbooks** hold when each person's cat first did each thing. A moment
-happens once, so a person writes at most 183 rows, ever; each scrapbook is one
+happens once, so a person writes at most 188 rows, ever; each scrapbook is one
 row, so reading everyone's counts costs one row per person. Only the counts of
 others are served, never their moments or times. The page keeps its own copy
 and sends what the Worker lacks, so nothing is lost while the Worker is down.

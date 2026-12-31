@@ -6,6 +6,7 @@ import { useBoxGap } from '@/theme/theme';
 import { joyLevel, useJoy } from './joy';
 import { ScrapbookDialog } from './Scrapbook';
 import { SCRAPBOOK_SIZE, useScrapbook } from './scrapbook';
+import { isNewYear } from './NewYear';
 import { Switch } from '../../ui/labelled-switch';
 import {
   DropdownMenu,
@@ -51,7 +52,18 @@ const JOY_LINES = {
 };
 
 // Things it can be asked to do while it roams, as the roaming cat knows them.
-// The GPU card visits need a running GPU's tile fully in view.
+// Around New Year, what it does for that comes first. The GPU card visits need
+// a running GPU's tile fully in view.
+const NEW_YEAR_ACTIONS = [
+  'New Year',
+  [
+    ['newyear:sparkler', 'Write the year in sparks'],
+    ['newyear:sunrise', 'Watch the first sunrise'],
+    ['newyear:calendar', 'Tear off the old year'],
+    ['newyear:kagami', 'Top a kagami mochi'],
+    ['newyear:resolutions', 'Make resolutions'],
+  ],
+];
 const ACTIONS = [
   [
     'Moves',
@@ -209,7 +221,8 @@ function ActionsMenu({ quiet = false }) {
   const content = useRef(null);
   // Into a kind and back, the menu keeps the focus (for the arrow keys).
   useEffect(() => content.current?.focus(), [kind]);
-  const opened = ACTIONS.find(([group]) => group === kind);
+  const groups = isNewYear() ? [NEW_YEAR_ACTIONS, ...ACTIONS] : ACTIONS;
+  const opened = groups.find(([group]) => group === kind);
   const stay = (next) => (event) => {
     event.preventDefault();
     setKind(next);
@@ -270,7 +283,7 @@ function ActionsMenu({ quiet = false }) {
               ))}
             </>
           ) : (
-            ACTIONS.map(([group, actions]) => (
+            groups.map(([group, actions]) => (
               <DropdownMenuItem key={group} className="justify-between py-1 text-[11px]" onSelect={stay(group)}>
                 {group}
                 <span className="flex items-center gap-1 text-data-grey">

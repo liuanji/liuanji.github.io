@@ -28,8 +28,10 @@ Mochi rests on a panel's edge for a while (the rest), then stirs. Each time:
 3. **On a panel's side:** 45% back up onto the top edge, 40% a climb along the
    side, 15% a leap to another panel.
 4. **On a panel's top edge:** with notices waiting for you, first 20% she goes
-   over to the notes pill to call you to them (see Your notes); otherwise one
-   of four kinds of thing (below), then one thing within that kind.
+   over to the notes pill to call you to them (see Your notes); around New
+   Year, then 25% one of her New Year moments (see New Year), 90 s or more
+   after the last; otherwise one of four kinds of thing (below), then one
+   thing within that kind.
 
 | Rest between stirs | Starving | Hungry | Content | Well fed | Full |
 |---|---|---|---|---|---|
@@ -327,6 +329,25 @@ place of her chef's hat:
 
 Each one keeps a page in her scrapbook the first time she stirs in it.
 
+## New Year
+
+From 31 December to 7 January, by the viewer's own date, she does something
+for the new year now and then (`NewYear.jsx`; the chance is under When she
+stirs). An equal pick, not the same one twice running, of those her panel's
+edge has room for:
+
+| Moment | Edge | What happens |
+|---|---|---|
+| A sparkler | 180 px | She rises on her hind legs with a sparkler ("fzzz"), writes the year in the air with it, a hop along for each digit, and looks up at it. It falls away in sparks as she jumps for joy ("happy new year!"). |
+| The first sunrise | 200 px | Drowsy ("…"), she turns her back to you to watch the sun come up over misty hills ("2027 is rising", "a fresh epoch"), tilts her head, turns round again ("happy new year!"), and the view fades. |
+| The calendar | 190 px | It still shows the old year ("?"). She paws at the corner, once, twice, and tears the leaf off ("rrrip!"). It flutters down over her head ("dark mode?"), she shakes it off, sees the new year ("!") and jumps for joy. |
+| A kagami mochi | 240 px | Two rice cakes land on a stand ("plop", "plop"), she hops on as the third ("mochi on mochi"), and an orange lands on her head ("kagami Mochi!"). It rolls off ("oop") and she hops down. |
+| Resolutions | 260 px | A list of the year's goals: two of six at random, and early stopping. She stamps the first two with her paw ("…"), yawns ("starting now") and falls asleep, and the third gets its stamp. |
+
+On 31 December the year is the one about to begin. While it lasts, the list on
+her card has these five too, under New Year. (Try them on another day with the
+computer's date changed.)
+
 ## Clicks and drags
 
 - **One click:** she purrs, and a small dot appears. The dot opens her menu
@@ -334,6 +355,8 @@ Each one keeps a page in her scrapbook the first time she stirs in it.
 - **Two clicks:** a slow blink.
 - **Three clicks:** she rolls over and leaps to another panel.
 - **Press and hold:** petting.
+- Any of these, or picking her up, breaks off what she was doing, and what she
+  had with her fades.
 - **Dragging:** carried by the scruff, she swings with the pointer like a
   pendulum, trailing behind and swinging back when it stops; shaken hard (over
   22° or swinging fast) she flails. Carried more than 140 px above what is
@@ -728,7 +751,7 @@ are new since you last looked; a click opens it.
 
 ## Her scrapbook
 
-The first time she does each of 183 things, she keeps a page for it, and a
+The first time she does each of 188 things, she keeps a page for it, and a
 little open book rises off her. It is kept in this browser (`scrapbook.js`)
 and by the Worker, so it follows its owner to any other browser
 (`useScrapbooks.js`); others see only how many pages someone has, on their
@@ -748,7 +771,7 @@ does not count: it only makes her do it, till she next settles.
 Clicked while she roams, a page she has had closes the scrapbook and asks her
 to do it again, where it can be asked for (her doings, naps, dances, treats,
 toys, games, wishes, GPU card visits, throws at you, the oven and the cookie, calls at your notes and cheers, a few
-mishaps, the ways of following you). The rest, which only come about of
+mishaps, the ways of following you, and, while it lasts, her New Year moments). The rest, which only come about of
 themselves (ways back into view, pop-up cards, trips, escapes and the like),
 are not buttons.
 
@@ -760,6 +783,7 @@ are not buttons.
 | With you | 24: batting at the pointer, keep-away, caught, petting, a rub against your hand, a pounce on the pointer, belly rub, brushing, photo shoot, the five games, the six ways of following you, a slow blink, coming when called, coming to a double-click, her hello for the day |
 | Playing with the page | 4: the tabs, a chart's dot, selected words, holding on through a hard scroll |
 | Dressed up | 3: Halloween, Christmas, Lunar New Year |
+| New Year | 5: writing the year with a sparkler, the first sunrise, tearing off the old year, topping a kagami mochi, making resolutions |
 | Presents for you | 6: each present, kept when you pick it up |
 | Treats | 13: each treat moment |
 | Toys | 11: each tossed toy |

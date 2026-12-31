@@ -4,6 +4,7 @@ import { MORPH_MS, OutfitContext, ROAM_POSES, SETTLES, moodOf, seasonOutfit } fr
 import { JOY_EVENT, JOY_FADE, changeJoy, joyLevel, readJoy } from './joy';
 import { keepMoment } from './scrapbook';
 import { BAG_HEIGHT, BED_HALF, BED_LIFT, CONFETTI_S, CatThing, GIFTS, Gift, LOSS, WISHES, ToyIcon } from './CatThings';
+import { NEW_YEAR_ROOM, isNewYear, newYearDoings } from './NewYear';
 import { RING_SERIES } from '../shared/DetailBoxes';
 
 // The bakery cat let out to roam the page. It lives on the edges of the panels
@@ -516,6 +517,11 @@ function gapTo(edge, x, y) {
 const NOTES_CHANCE = 0.2;
 const NOTES_REST_MS = 2 * 60 * 1000;
 const NOTES_SEEN_MS = 10 * 60 * 1000;
+// Around New Year (31 December to 7 January): of the times she would do
+// something, now and then (NEW_YEAR_CHANCE, and not again for
+// NEW_YEAR_REST_MS) it is something for that instead (NewYear.jsx).
+const NEW_YEAR_CHANCE = 0.25;
+const NEW_YEAR_REST_MS = 90 * 1000;
 // The pill while it shows one of these (data-cat-notes: "pill" with notices
 // waiting, "clear" as its all-clear croissant, "quiet" hidden for now; "open"
 // and "clear-open" opened), in view.
@@ -706,9 +712,10 @@ export default function RoamingCat({ onHome, meal, peek = false, quiet = false }
 
     // The pose shown, blending from the last, through a move between them
     // where a cat would make one.
+    // (at: where a pose drawn by how far along it is has got to, its t.)
     let shown = { pose: '', facing: 0, mood: '', side: '' };
     let between = null;
-    const show = (wanted, mood = 'content') => {
+    const show = (wanted, mood = 'content', at = undefined) => {
       const time = performance.now();
       if (between && time < between.until) return;
       between = null;
@@ -726,7 +733,13 @@ export default function RoamingCat({ onHome, meal, peek = false, quiet = false }
       // On a side it clings on upright, drawn out to the right of the edge and
       // mirrored for a left side; elsewhere it faces the way it is going.
       const flip = side === 'left' ? -1 : side === 'right' ? 1 : -state.facing;
-      if (pose === shown.pose && flip === shown.flip && mood === shown.mood && side === shown.side) return;
+      if (pose === shown.pose && flip === shown.flip && mood === shown.mood && side === shown.side) {
+        if (String(at) !== String(shown.at)) {
+          shown.at = at;
+          setLook((current) => ({ ...current, t: at }));
+        }
+        return;
+      }
       // Between two everyday poses, facing the same way: it moves from one to
       // the other, then settles into the new pose. Through drawn in-betweens
       // where it has them (lying down, sitting or getting up), which start and
@@ -770,6 +783,7 @@ export default function RoamingCat({ onHome, meal, peek = false, quiet = false }
       const changed = next !== shown.pose || flip !== shown.flip;
       setLook((current) => ({
         pose: next,
+        t: at,
         flip,
         mood,
         side,
@@ -779,7 +793,7 @@ export default function RoamingCat({ onHome, meal, peek = false, quiet = false }
         previousMood: current.mood,
         change: current.change,
       }));
-      shown = { pose: next, flip, mood, side, since: changed ? time : shown.since };
+      shown = { pose: next, at, flip, mood, side, since: changed ? time : shown.since };
     };
     const place = () => {
       const anchor = state.mode === 'held' ? SCRUFF : FEET;
@@ -810,7 +824,17 @@ export default function RoamingCat({ onHome, meal, peek = false, quiet = false }
         const awake = state.mode !== 'sleep' && shown.mood !== 'asleep' && !['sleep', 'snooze'].includes(shown.pose);
         const gaze = state.gaze ?? (state.gaze = { x: 0, y: 0, at: 0, blinkAt: now + 3000, blinkFrom: -1e9, set: '' });
         let [wantX, wantY] = [0, 0];
-        if (
+        // (In some of her doings, on something she is watching, and near to,
+        // so they follow it round smoothly.)
+        const watched = state.mode === 'script' ? state.step?.watch?.(state.step) : null;
+        if (awake && watched) {
+          const dx = watched.x - state.x;
+          const dy = watched.y - (state.y - 40 - lift);
+          const far = Math.hypot(dx, dy) || 1;
+          const reach = 1 - Math.exp(-far / 40);
+          wantX = (dx / far) * reach * (shown.flip < 0 ? -1 : 1);
+          wantY = (dy / far) * reach;
+        } else if (
           awake &&
           ['rest', 'sit', 'walk', 'chase', 'tease', 'game', 'pet', 'held'].includes(state.mode) &&
           state.pointer.cx != null &&
@@ -825,7 +849,7 @@ export default function RoamingCat({ onHome, meal, peek = false, quiet = false }
           wantY = (dy / far) * reach;
         }
         const jump = Math.hypot(wantX - gaze.x, wantY - gaze.y);
-        if (jump > 0.25 || (jump > 0.05 && now - gaze.at > 900)) {
+        if (jump > (watched ? 0.04 : 0.25) || (jump > 0.05 && now - gaze.at > 900)) {
           if (awake && jump > 0.9 && now - gaze.blinkFrom > 1500 && Math.random() < 0.4) gaze.blinkFrom = now;
           [gaze.x, gaze.y, gaze.at] = [wantX, wantY, now];
         }
@@ -1216,6 +1240,17 @@ export default function RoamingCat({ onHome, meal, peek = false, quiet = false }
       }
       // Notices waiting for her viewer: now and then she goes to call them over.
       if (time > (state.notesRest ?? 0) && Math.random() < NOTES_CHANCE && visitNotes(notesIn('pill'), time)) return;
+      // Around New Year, now and then, one of the things she does for it (one
+      // there is room for on her edge).
+      if (isNewYear() && time > (state.newYearRest ?? 0) && Math.random() < NEW_YEAR_CHANCE) {
+        const { left, right } = edgeNow();
+        const fits = Object.keys(newYear).filter((name) => right - left >= NEW_YEAR_ROOM[name]);
+        if (fits.length) {
+          state.newYearRest = time + NEW_YEAR_REST_MS;
+          play(newYear[pickAfresh('newyear', fits)](), time);
+          return;
+        }
+      }
       // Low in spirits, she often does something sad instead; high, now and
       // then she dances or gets the zoomies.
       if (Math.random() < (feel().sadness ?? 0)) {
@@ -1309,7 +1344,9 @@ export default function RoamingCat({ onHome, meal, peek = false, quiet = false }
     // or walked in to a spot on its edge, with what happens to the thing it is
     // playing with, how high it is lifted, and how it rocks, along the way.
     // start(step, time) runs as a step begins; frame(step, time, k) every frame,
-    // k going from 0 to 1 over the step.
+    // k going from 0 to 1 over the step. A pose drawn by how far along it is
+    // takes that from t (or t(step, time, k)); watch(step) is a spot on the page
+    // her eyes follow.
     // The things about it: none, one, or a few (bubbles).
     const things = { current: null };
     const putThing = (next) => {
@@ -3701,7 +3738,12 @@ export default function RoamingCat({ onHome, meal, peek = false, quiet = false }
     };
     // What she brought fades as she goes.
     const fadeThing = () => {
-      if (things.current && !Array.isArray(things.current)) putThing({ ...things.current, opacity: 0 });
+      if (things.current) putThing([things.current].flat().map((thing) => ({ ...thing, opacity: 0 })));
+    };
+    // Picked up, petted or clicked, she breaks off what she is doing; and what
+    // she had with her is not left hanging there.
+    const breakOff = () => {
+      if (state.mode === 'script') fadeThing();
     };
     // Cheering the all-clear: applause (a little burst of confetti going up
     // as she starts), or a thumbs up with a wink.
@@ -4985,6 +5027,21 @@ export default function RoamingCat({ onHome, meal, peek = false, quiet = false }
         }
       },
     });
+    // What she does around New Year (NewYear.jsx).
+    const newYear = noted(
+      'newyear',
+      newYearDoings({
+        state,
+        say,
+        putThing,
+        onEdge,
+        edgeNow,
+        roomy,
+        hop,
+        tiltHead: () => tiltHead(),
+        unit: UNIT,
+      }),
+    );
     const doings = noted('doing', {
       // A butterfly flutters by: it watches, wiggles its rump, and pounces as
       // the butterfly gets away.
@@ -6063,6 +6120,7 @@ export default function RoamingCat({ onHome, meal, peek = false, quiet = false }
       } else if (group === 'move') stroll(name === 'run');
       else if (group === 'mishap' && mishaps[name]) play(mishaps[name](state.x), time);
       else if (group === 'doing' && doings[name]) play(doings[name](), time);
+      else if (group === 'newyear' && newYear[name]) play(newYear[name](), time);
       else if (group === 'act') act(name, time);
       else if (group === 'wish' && wanted[name]) play(wanted[name](), time);
       else if (group === 'game') startGame(name, time);
@@ -6123,6 +6181,7 @@ export default function RoamingCat({ onHome, meal, peek = false, quiet = false }
           steal.tile.style.transform = `translateX(${steal.dx}px)`;
           stolenAway(steal, 2500);
         }
+        breakOff();
         state.mode = 'held';
         Object.assign(state, {
           swing: 0,
@@ -6314,6 +6373,7 @@ export default function RoamingCat({ onHome, meal, peek = false, quiet = false }
           if (count >= 3 && state.mode !== 'go') leapTo(state.perch, null, HOP_MS);
           return;
         }
+        breakOff();
         if (count >= 3) {
           state.mode = 'roll';
           state.until = at + 650;
@@ -6876,7 +6936,10 @@ export default function RoamingCat({ onHome, meal, peek = false, quiet = false }
         press.petting = true;
         saw('pointer:pet');
         cheerUp(JOY.pet);
-        if (!onSide() && state.mode !== 'go' && state.mode !== 'follow') state.mode = 'pet';
+        if (!onSide() && state.mode !== 'go' && state.mode !== 'follow') {
+          breakOff();
+          state.mode = 'pet';
+        }
         say('heart');
         press.hearts = setInterval(() => (state.press === press ? say('heart') : clearInterval(press.hearts)), 900);
       }, 450);
@@ -7992,7 +8055,11 @@ export default function RoamingCat({ onHome, meal, peek = false, quiet = false }
             if (k >= 1) step.done = true;
           }
           along();
-          show(typeof step.pose === 'function' ? step.pose(time) : (step.pose ?? 'walk'), step.mood ?? feel().face);
+          show(
+            typeof step.pose === 'function' ? step.pose(time) : (step.pose ?? 'walk'),
+            step.mood ?? feel().face,
+            typeof step.t === 'function' ? step.t(step, time, k) : step.t,
+          );
           break;
         }
         case 'follow': {
@@ -8225,7 +8292,8 @@ export default function RoamingCat({ onHome, meal, peek = false, quiet = false }
                 id: bubble.id,
                 x: bubble.x,
                 y: bubble.y,
-                opacity: bubble.y < state.y - 200 ? 0.4 : 1,
+                // (Gone by the time it is up out of reach.)
+                opacity: Math.min(1, Math.max(0, (bubble.y - state.y + 240) / 40)),
               })),
             );
             const target = game.bubbles
@@ -8380,7 +8448,7 @@ export default function RoamingCat({ onHome, meal, peek = false, quiet = false }
                 </g>
               )}
               <g key={`in-${look.change}`} className="motion-safe:animate-cat-pose-in">
-                <g transform={mirror(look.flip)}>{Pose && <Pose mood={look.mood} morph={look.morph} />}</g>
+                <g transform={mirror(look.flip)}>{Pose && <Pose mood={look.mood} morph={look.morph} t={look.t} />}</g>
               </g>
             </g>
           </g>
@@ -8474,11 +8542,12 @@ export default function RoamingCat({ onHome, meal, peek = false, quiet = false }
             ))}
           </div>
         )}
+        {/* (Centred over her by translate of its own: the float is a transform.) */}
         {effects.map(({ id, kind }) => (
           <span
             aria-hidden="true"
             key={id}
-            className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap font-mono text-[11px] text-[#C98A50] motion-safe:animate-cat-float"
+            className="absolute -top-3 left-1/2 whitespace-nowrap font-mono text-[11px] text-[#C98A50] [translate:-50%] motion-safe:animate-cat-float"
             style={NOTE_COLORS[kind] ? { color: NOTE_COLORS[kind][id.length % NOTE_COLORS[kind].length] } : undefined}
           >
             {kind === 'heart' ? (

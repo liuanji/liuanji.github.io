@@ -706,6 +706,13 @@ export const ROAM_POSES = {
   hula: () => <Hula />,
   hula2: () => <Hula back />,
   wave: () => <Dancing waving />,
+  // Drawn by how far along they are (t): both paws anywhere, up on its hind
+  // legs; a front paw anywhere, sat up; and turning its back to you.
+  arms: ({ mood = 'purring', t }) => <BothArms mood={mood} t={t} />,
+  paw: ({ mood = 'content', t }) => <Pawing mood={mood} t={t} />,
+  turn: ({ t }) => <Turning t={t} />,
+  // A loaf that holds quite still (something is balanced on its head).
+  still: ({ mood = 'content' }) => <Loaf stage={STAGES[2]} mood={mood} />,
   // Washing its face with a licked paw.
   groom: () => <Grooming />,
   // Full: rolled over belly-up, paws in the air.
@@ -1697,6 +1704,261 @@ function Hula({ back = false }) {
     </>
   );
   return <Dancer behind={behind} front={front} hula={back ? 1 : -1} />;
+}
+
+// A path part of the way (k, 0 to 1) from one to another drawn with the same
+// strokes.
+const NUMBER = /-?(?:\d*\.)?\d+/g;
+function between(from, to, k) {
+  const ends = to.match(NUMBER);
+  let index = 0;
+  return from.replace(NUMBER, (value) => ` ${(Number(value) + (ends[index++] - value) * k).toFixed(2)}`);
+}
+// An arm from its shoulder to a paw anywhere within its reach, bending out at
+// the elbow a little the nearer the paw is. (Reaching up or out the elbow hangs
+// below; down, it sticks out: straight in between.) As its paw's place, its
+// elbow's (the curve's handle) and its shoulder's.
+function armTo([sx, sy], [px, py], reach) {
+  const [dx, dy] = [px - sx, py - sy];
+  const far = Math.hypot(dx, dy) || 1;
+  const bend = Math.min(6, 0.6 * far, 0.55 * Math.sqrt(Math.max(0, reach * reach - far * far)));
+  const out = Math.sign(sx - 60) * bend * Math.max(-1, Math.min(1, (0.35 - dy / far) * 3));
+  return [
+    [px, py],
+    [(sx + px) / 2 - (dy / far) * out, (sy + py) / 2 + (dx / far) * out],
+    [sx, sy],
+  ];
+}
+// That arm as a path, only so much of it (k) from its paw up.
+function armPath([paw, elbow, shoulder], k = 1) {
+  const on = (from, to) => from.map((value, axis) => value + (to[axis] - value) * k);
+  const handle = on(paw, elbow);
+  const end = on(handle, on(elbow, shoulder));
+  const at = (point) => point.map((value) => value.toFixed(2)).join(' ');
+  return `M${at(paw)}Q${at(handle)} ${at(end)}`;
+}
+// Up on its hind legs with its two paws wherever they are wanted (t: the left
+// one's place and the right one's, in this drawing, and how far up it is, from
+// sitting, 0, to standing, 1): to write with a sparkler, say; with both thrown
+// up, it is its hooray (Dancing).
+export const HANDS_UP = [[30.5, 46], [89.5, 46], 1];
+const SAT = {
+  body: 'M44 89c-6 0-9-6-7.5-14C38.5 62 45 55 60 55s21.5 7 23.5 20c1.5 8-1.5 14-7.5 14z',
+  belly: 'M52 89c-3-4-3-14 8-17 11 3 11 13 8 17z',
+  tail: 'M76 84c14 1 20-8 15-17-2-4-6-4-7 0',
+};
+const STOOD = {
+  body: 'M47 89c-5 0-7-5-6-12C42.5 65 48 56 60 56s17.5 9 19 21c1 7-1 12-6 12z',
+  belly: 'M53 88c-3-5-3-17 7-21 10 4 10 16 7 21z',
+  tail: 'M74 86c12 0 16-7 13-15 3-1 5 1 5 3',
+};
+function BothArms({ mood, t: [left, right, up = 1] = HANDS_UP }) {
+  const at = (sat, stood) => sat + (stood - sat) * up;
+  const tail = between(SAT.tail, STOOD.tail, up);
+  return (
+    <g>
+      <g className="motion-safe:animate-cat-tail-swish" style={{ transformBox: 'view-box', transformOrigin: '76px 84px' }}>
+        <path d={tail} fill="none" stroke={EDGE} strokeWidth={at(7.4, 6)} strokeLinecap="round" />
+        <path d={tail} fill="none" stroke={FUR} strokeWidth={at(5, 3.8)} strokeLinecap="round" />
+      </g>
+      {[
+        [left, 47],
+        [right, 73],
+      ].map(([paw, shoulder]) => (
+        <g key={shoulder}>
+          {limb(armPath(armTo([shoulder, 67], paw, 28)))}
+          {pad(...paw, Math.sign(shoulder - 60) * 35, 4.9, 4.4)}
+          {/* Its palm, thrown up. */}
+          <ellipse
+            cx={paw[0]}
+            cy={paw[1]}
+            rx="1.7"
+            ry="1.4"
+            fill={PINK}
+            opacity={mood === 'purring' ? 0.75 * Math.max(0, Math.min(1, (54 - paw[1]) / 6)) : 0}
+          />
+        </g>
+      ))}
+      <path d={between(SAT.body, STOOD.body, up)} fill={FUR} stroke={EDGE} strokeWidth="1.6" strokeLinejoin="round" />
+      <path d={between(SAT.belly, STOOD.belly, up)} fill={BELLY} />
+      {[52, 68].map((x) => (
+        <ellipse key={x} cx={x} cy="88.5" rx={at(5.6, 5.2)} ry={at(3.4, 3)} fill={BELLY} stroke={EDGE} strokeWidth="1.4" />
+      ))}
+      <g transform={`translate(60 ${at(46, 44)}) scale(${at(1, 0.92)}) translate(-60 -46)`}>
+        <Head mood={mood} />
+      </g>
+    </g>
+  );
+}
+// Sat up with a front paw wherever it is wanted (t, its place in this drawing),
+// to paw at something or press on it; down on the ground it is just sitting.
+// As it leaves the ground, its forearm comes away from its chest from the paw up.
+export const PAW_DOWN = [52, 88.5];
+function Pawing({ mood, t: paw = PAW_DOWN }) {
+  const [x, y] = paw;
+  const up = Math.min(1, Math.hypot(x - PAW_DOWN[0], y - PAW_DOWN[1]) / 9);
+  const arm = armPath(armTo([47, 72], paw, 26), up);
+  // Its toes the way its forearm points.
+  const turn = up * ((Math.atan2(y - 72, x - 47) * 180) / Math.PI + 90) * 0.6;
+  return (
+    <>
+      <Sitting mood={mood} stage={STAGES[2]} raised />
+      {/* (Open at its shoulder, where it runs into its fur.) */}
+      <path d={arm} fill="none" stroke={EDGE} strokeWidth="7" />
+      <path d={arm} fill="none" stroke={FUR} strokeWidth="4.6" strokeLinecap="round" />
+      <ellipse
+        cx={x}
+        cy={y}
+        rx={5.6 - 0.8 * up}
+        ry={3.4 + 0.9 * up}
+        fill={BELLY}
+        stroke={EDGE}
+        strokeWidth="1.4"
+        transform={`rotate(${turn.toFixed(1)} ${x} ${y})`}
+      />
+    </>
+  );
+}
+// Turning round where it sits, from facing out (t 0, its sitting pose) to
+// sitting with its back to you (1): what is on its front goes round its side
+// and out of sight (to the left), what is on its back comes round the other,
+// and its tail sweeps round the outside to lie in front.
+function Turning({ t = 1 }) {
+  const turned = Math.PI * t;
+  // Something so far round it (from, radians) and out from its middle (r):
+  // where that is seen, and how foreshortened; or null, round the far side.
+  const round = (from, r) => {
+    const at = from - turned;
+    return Math.cos(at) > 0.02 ? { x: 60 + r * Math.sin(at), squash: Math.cos(at) } : null;
+  };
+  const from = (x, r) => Math.asin((x - 60) / r);
+  const on = (key, place, draw) =>
+    place && (
+      <g key={key} transform={`translate(${place.x.toFixed(2)} 0) scale(${place.squash.toFixed(3)} 1)`}>
+        {draw}
+      </g>
+    );
+  const front = t < 0.5;
+  // Its tail: from behind it, round its side, to the middle of its back.
+  const base = 60 + 23.5 * Math.sin(turned);
+  const via = Math.max(76, base);
+  const tail = `M${base} ${84 - 4 * t}Q${(base + via) / 2} ${84 + 3.4 * t} ${via} ${84.2 + 1.6 * t}C90 ${85 + t} 96 76 91 67 89 63 85 63 84 67`;
+  const tailed = (
+    <g className="motion-safe:animate-cat-tail-swish" style={{ transformBox: 'view-box', transformOrigin: '76px 84px' }}>
+      {/* (Its outline open at its root, where it runs into the fur of its back.) */}
+      <circle cx="84" cy="67" r="3.7" fill={EDGE} />
+      <path d={tail} fill="none" stroke={EDGE} strokeWidth="7.4" />
+      <path d={tail} fill="none" stroke={FUR} strokeWidth="5" strokeLinecap="round" />
+    </g>
+  );
+  const ear = Math.max(0, 1 - 2.4 * t);
+  // Turning, its head leads a little the way it goes.
+  const lean = -2.4 * Math.sin(turned);
+  return (
+    <g>
+      {front && tailed}
+      <path
+        d="M44 89c-6 0-9-6-7.5-14C38.5 62 45 55 60 55s21.5 7 23.5 20c1.5 8-1.5 14-7.5 14z"
+        fill={FUR}
+        stroke={EDGE}
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      <clipPath id="cat-turn-body">
+        <path d="M44 88.2c-5.4 0-8.2-5.6-6.7-13C39.2 62.8 45.4 55.8 60 55.8s20.8 7 22.7 19.4c1.5 7.4-1.3 13-6.7 13z" />
+      </clipPath>
+      <g clipPath="url(#cat-turn-body)">
+        {on('belly', round(0, 22), <path d="M-8 89c-3-4-3-14 8-17 11 3 11 13 8 17z" fill={BELLY} />)}
+        {on(
+          'back',
+          round(Math.PI, 22),
+          <path
+            d="M-8.6 63.4q8.6 3.4 17.2 0M-9.6 69.8q9.6 3.6 19.2 0M-8.4 76.2q8.4 3.2 16.8 0"
+            fill="none"
+            stroke={STRIPE}
+            strokeWidth="2"
+            strokeLinecap="round"
+          />,
+        )}
+      </g>
+      {[52, 68].map((x) =>
+        on(
+          x,
+          round(from(x, 23), 23),
+          <ellipse cx="0" cy="88.5" rx={5.6 / Math.cos(from(x, 23))} ry="3.4" fill={BELLY} stroke={EDGE} strokeWidth="1.4" />,
+        ),
+      )}
+      {!front && tailed}
+      <g transform={`translate(${lean.toFixed(2)} 0)`}>
+        <g style={TILT}>
+          {[
+            ['left', 'M43 42 41 25 53 34z', 'M45 39 44 30 50 35z'],
+            ['right', 'M77 42 79 25 67 34z', 'M75 39 76 30 70 35z'],
+          ].map(([side, outer, inner]) => (
+            <g key={side} {...EAR_FLICK(side)}>
+              <path d={outer} fill={FUR} stroke={EDGE} strokeWidth="1.6" strokeLinejoin="round" />
+              <path d={inner} fill={PINK} opacity={0.8 * ear} />
+            </g>
+          ))}
+          <ellipse cx="60" cy="46" rx="20.5" ry="17" fill={FUR} stroke={EDGE} strokeWidth="1.6" />
+          <clipPath id="cat-turn-head">
+            <ellipse cx="60" cy="46" rx="19.7" ry="16.2" />
+          </clipPath>
+          <g clipPath="url(#cat-turn-head)">
+            {on(
+              'brow',
+              round(0, 16),
+              <path d="M-4 30.5v4.5M0 30v5.5M4 30.5v4.5" stroke={STRIPE} strokeWidth="1.8" strokeLinecap="round" />,
+            )}
+            {on(
+              'nape',
+              round(Math.PI, 18),
+              <path
+                d="M-5.4 29.6q.8 5 .2 9M0 29v12.4M5.4 29.6q-.8 5-.2 9"
+                fill="none"
+                stroke={STRIPE}
+                strokeWidth="2"
+                strokeLinecap="round"
+              />,
+            )}
+            {on('muzzle', round(0, 21), <ellipse cx="0" cy="52" rx="8" ry="5.6" fill={BELLY} />)}
+            {[47.5, 72.5].map((x) =>
+              on(
+                x,
+                round(from(x, 21), 21),
+                <ellipse cx="0" cy="51" rx={3.4 / Math.cos(from(x, 21))} ry="2" fill={PINK} opacity="0.45" />,
+              ),
+            )}
+            {[53, 67].map((x) =>
+              on(
+                x,
+                round(from(x, 21), 21),
+                <>
+                  <ellipse cx="0" cy="45.5" rx={2.7 / Math.cos(from(x, 21))} ry="2.7" fill={EYE} />
+                  <circle cx="0.9" cy="44.5" r="0.9" fill="white" />
+                </>,
+              ),
+            )}
+            {on(
+              'nose',
+              round(0, 23),
+              <>
+                <path d="M-1.6 50h3.2l-1.6 1.8z" fill={PINK} stroke={EDGE} strokeWidth="0.6" strokeLinejoin="round" />
+                <path d="M-3 52.6q1.5 2 3 0q1.5 2 3 0" fill="none" stroke={EYE} strokeWidth="1.1" strokeLinecap="round" />
+              </>,
+            )}
+          </g>
+          <path
+            d="M44 50h-8M44 53l-7.5 2M76 50h8M76 53l7.5 2"
+            stroke={EDGE}
+            strokeWidth="0.8"
+            strokeLinecap="round"
+            opacity={0.7 * Math.max(0, 1 - 4 * t)}
+          />
+        </g>
+      </g>
+    </g>
+  );
 }
 
 // Full to bursting (a food coma): slumped back sitting, its tummy round and

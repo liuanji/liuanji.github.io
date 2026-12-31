@@ -63,7 +63,7 @@ const RESERVE = `
   WHERE reservations.ends_at <= excluded.starts_at
 `;
 const RELEASE = "DELETE FROM reservations WHERE host = ?1 AND gpu = ?2 AND user = ?3";
-// A scrapbook holds one entry for each thing the cat can do (183 of them in
+// A scrapbook holds one entry for each thing the cat can do (188 of them in
 // src/components/top/cat/scrapbook.js), with room for more to come.
 const MAX_MOMENTS = 400;
 const MAX_SCRAPBOOK_CHARS = 30_000;

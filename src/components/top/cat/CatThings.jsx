@@ -1,4 +1,5 @@
 import { PASTRIES } from '../bakery/pastries';
+import { NEW_YEAR_MIDDLE, NEW_YEAR_REACH, NEW_YEAR_THINGS } from './NewYear';
 
 // The things the roaming cat finds about the page and plays with, each drawn
 // small and soft, with its base at (0, 0) where it rests on a panel's edge.
@@ -1992,6 +1993,7 @@ const THINGS = {
   timer: KitchenTimer,
   smear: Smear,
   bonk: Bonk,
+  ...NEW_YEAR_THINGS,
 };
 // How far each reaches round its base, for the box it is drawn in.
 const REACH = {
@@ -2063,6 +2065,7 @@ const REACH = {
   timer: 14,
   smear: 30,
   bonk: 30,
+  ...NEW_YEAR_REACH,
 };
 // What rolls or tumbles stands on its base but turns about its middle, this far
 // above it: turned about its base, a ball's middle would circle the edge it
@@ -2076,6 +2079,7 @@ const MIDDLE = {
   durian: 9,
   kicker: 6,
   pastry: 5.5,
+  ...NEW_YEAR_MIDDLE,
 };
 
 // What it may wish for in a thought bubble, as its label puts it: a toy to
@@ -2190,58 +2194,33 @@ export function ToyIcon({ kind }) {
   }
 }
 
-// A thing at (x, y) on the page, turned and scaled and faded as it moves.
-export function CatThing({
-  kind,
-  x,
-  y,
-  rotate = 0,
-  scale = 1,
-  flip = 1,
-  opacity = 1,
-  count,
-  string,
-  flying,
-  bake,
-  rope,
-  variant,
-  layer,
-  tx,
-  ty,
-  text,
-  t,
-}) {
+// A thing at (x, y) on the page, turned and scaled and faded as it moves; the
+// rest (its) is the thing's own. It fades in to its own opacity, unless it was
+// there already (there: it has only moved in front of the cat, or behind it).
+// Put to 0 or 1 it gets there by itself; anywhere between, it is being faded a
+// frame at a time, and just shows that.
+export function CatThing({ kind, x, y, rotate = 0, scale = 1, flip = 1, opacity = 1, there = false, ...its }) {
   const Thing = THINGS[kind];
   const reach = REACH[kind];
   const middle = (MIDDLE[kind] ?? 0) * scale;
   if (!Thing) return null;
+  const byItself = opacity === 0 || opacity === 1;
   return (
     <svg
       aria-hidden="true"
       viewBox={`${-reach} ${-reach} ${2 * reach} ${2 * reach}`}
       width={2 * reach}
       height={2 * reach}
-      className="absolute left-0 top-0 overflow-visible transition-opacity duration-500 motion-safe:animate-cat-pose-in"
+      className={`absolute left-0 top-0 overflow-visible ${byItself ? 'transition-opacity duration-500' : ''} ${
+        there ? '' : 'motion-safe:animate-cat-thing-in'
+      }`}
       style={{
         transform: `translate(${x - reach}px, ${y - reach}px)`,
         opacity,
       }}
     >
       <g transform={`rotate(${rotate} 0 ${-middle}) scale(${scale * flip} ${scale})`}>
-        <Thing
-          count={count}
-          string={string}
-          flying={flying}
-          bake={bake}
-          rope={rope}
-          variant={variant}
-          layer={layer}
-          flip={flip}
-          tx={tx}
-          ty={ty}
-          text={text}
-          t={t}
-        />
+        <Thing flip={flip} {...its} />
       </g>
     </svg>
   );

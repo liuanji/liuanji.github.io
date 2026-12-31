@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { isNewYear, yearGreeted } from './NewYear';
 
 // Mochi's scrapbook: the first time she did each of the things below, kept in
 // this browser and with the Worker, so that it follows its owner to any other
@@ -8,7 +9,7 @@ import { useEffect, useState } from 'react';
 //
 // Each moment is drawn as a little scene: a pose (and face) at her feet's
 // spot, turned to face right (facing 1) or not, lifted off the ground (lift,
-// px), tilted (tilt, degrees); on a stage (a panel's edge by default; a GPU's
+// px), tilted (tilt, degrees), and (t) as far along as it is, for one drawn so; on a stage (a panel's edge by default; a GPU's
 // tile or ring, a pop-up card, the notes pill or its croissant, inside a
 // panel, or nothing, in the air); with things about her (as for CatThing, at
 // dx, dy px from her feet, front ones over her), a pointer (cursor, at dx, dy)
@@ -25,6 +26,9 @@ const bed = (variant, lift) => ({
     { kind: 'bed', variant, layer: 'front', front: true, dx: 0, dy: 0 },
   ],
 });
+
+// The year she last saw in.
+const YEAR = yearGreeted();
 
 export const SCRAPBOOK = [
   {
@@ -265,6 +269,67 @@ export const SCRAPBOOK = [
       { id: 'season:halloween', label: 'Halloween', pose: 'sit', mood: 'purring', outfit: 'halloween' },
       { id: 'season:christmas', label: 'Christmas', pose: 'sit', mood: 'purring', outfit: 'christmas' },
       { id: 'season:lunarnewyear', label: 'Lunar New Year', pose: 'sit', mood: 'purring', outfit: 'lunarnewyear' },
+    ],
+  },
+  {
+    key: 'newyear',
+    title: 'New Year',
+    moments: [
+      {
+        id: 'newyear:sparkler',
+        label: 'The year in sparks',
+        pose: 'arms',
+        mood: 'content',
+        t: [[34, 74], [90, 62], 1],
+        dx: -6,
+        things: [
+          { kind: 'sparkler', text: String(YEAR), t: 9e3, count: 1300, lit: 1, paw: [57, 37], tip: [80, 7], dx: -31, dy: -59 },
+        ],
+      },
+      {
+        id: 'newyear:sunrise',
+        label: 'The first sunrise',
+        pose: 'turn',
+        t: 1,
+        dx: 34,
+        zoom: 0.9,
+        things: [{ kind: 'sunrise', t: 0.78, count: 3400, dx: -44, dy: 0 }],
+      },
+      {
+        id: 'newyear:calendar',
+        label: 'Off with the old year',
+        pose: 'sit',
+        facing: 1,
+        dx: -18,
+        things: [
+          { kind: 'calendar', text: String(YEAR), dx: 40, dy: 0 },
+          { kind: 'leaf', text: String(YEAR - 1), drape: 1, dx: 0, dy: -42, front: true },
+        ],
+        say: 'dark mode?',
+      },
+      {
+        id: 'newyear:kagami',
+        label: 'Mochi on mochi',
+        pose: 'still',
+        mood: 'purring',
+        lift: 38,
+        things: [
+          { kind: 'kagami', variant: 'stand', dx: 0, dy: 0 },
+          { kind: 'kagami', variant: 'big', dx: 0, dy: -10.6 },
+          { kind: 'kagami', variant: 'small', dx: 0, dy: -25.6 },
+          { kind: 'mikan', dx: 0, dy: -64, front: true },
+        ],
+      },
+      {
+        id: 'newyear:resolutions',
+        label: 'Early stopping',
+        pose: 'sleep',
+        facing: 1,
+        dx: -48,
+        zoom: 0.93,
+        things: [{ kind: 'resolutions', text: String(YEAR), count: 3, dx: 24, dy: 0 }],
+        say: 'z',
+      },
     ],
   },
   {
@@ -811,7 +876,8 @@ export const unsavedMoments = (saved) => lacking(saved, readScrapbook());
 
 // What to ask her for (as her card's list asks, RoamingCat's onDo) to have
 // her do a moment again; null for those that only come about of themselves
-// (ways back into view, pop-up cards, trips, escapes and the like).
+// (ways back into view, pop-up cards, trips, escapes and the like), and for
+// what she only does around New Year the rest of the year.
 const AGAIN = new Set([
   'doing',
   'act',
@@ -832,6 +898,7 @@ export function replayOf(id) {
   const [group, name] = id.split(':');
   if (id === 'notes:noticed') return null;
   if (AGAIN.has(group)) return id;
+  if (group === 'newyear') return isNewYear() ? id : null;
   if (group === 'cheer') return `notes:${name}`;
   if (group === 'mishap' && ['sniff', 'spook', 'pounce'].includes(name)) return id;
   return null;

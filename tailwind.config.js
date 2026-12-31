@@ -208,6 +208,9 @@ module.exports = {
   				'0%': { opacity: '0' },
   				'100%': { opacity: '1' }
   			},
+  			'cat-thing-in': {
+  				'0%': { opacity: '0' }
+  			},
   			'cat-pose-out': {
   				'0%': { opacity: '1' },
   				'100%': { opacity: '0' }
@@ -368,6 +371,7 @@ module.exports = {
   			'box-leave': 'box-leave 1.3s ease-in both',
   			'box-enter': 'box-enter 0.5s ease-out both',
   			'cat-pose-in': 'cat-pose-in 0.26s ease-in-out both',
+  			'cat-thing-in': 'cat-thing-in 0.26s ease-in-out backwards',
   			'cat-pose-out': 'cat-pose-out 0.26s ease-in-out both',
   			'cat-roll': 'cat-roll 0.6s ease-in-out both',
   			'cat-step': 'cat-step 0.4s ease-in-out infinite',
